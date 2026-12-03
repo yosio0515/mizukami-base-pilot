@@ -6,7 +6,7 @@ const W=7800,H=4800,CH=600,SPEED=150,CELL=55;
 const params=new URLSearchParams(location.search);
 const room=/^[\w-]{1,32}$/.test(params.get('room')||'')?params.get('room'):'main';
 const password=params.get('password')||'';
-const storageKey='mizukami-base-profile-v1';
+const storageKey='mizukami-base-profile-v1'; // Legacy key kept so users retain names and photos
 let profile={name:'ゲスト',avatar:null};try{const p=JSON.parse(localStorage.getItem(storageKey)||'{}');if(typeof p.name==='string')profile.name=p.name.slice(0,16)||'ゲスト';if(typeof p.avatar==='string'&&/^data:image\/jpeg;base64,/.test(p.avatar)&&p.avatar.length<33000)profile.avatar=p.avatar;}catch{}
 function saveProfile(){try{localStorage.setItem(storageKey,JSON.stringify(profile));}catch{}}
 const make=(tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;if(text!=null)el.textContent=text;return el};
@@ -15,40 +15,44 @@ const ownerId='owner-'+ownerToken;
 const peers=new Map(),strokes=[];let ws=null,connected=false,myId=null,sendAt=0;let messages=[];
 function send(data){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))}
 
-const hubs=[
- {id:'saijo',name:'西条市役所',kind:'hall',x:1550,y:1950,color:'#4e8fcd',board:'saijo'},
- {id:'shop',name:'水上塗装',kind:'shop',x:3960,y:2310,color:'#407eb0'},
- {id:'niihama',name:'新居浜市役所',kind:'hall',x:6390,y:1900,color:'#d47b70',board:'niihama'},
- {id:'dome',name:'水上ドーム',kind:'dome',x:4300,y:1030,color:'#8ac2db'}
+// Seven interwoven districts: no roads, walls or scene transitions outdoors.
+const zones=[
+ {id:'industrial',name:'工業',x:1250,y:1200,color:'#a9c6b9',symbol:'🏭'},
+ {id:'commercial',name:'商業',x:3900,y:1150,color:'#e9c5aa',symbol:'☕'},
+ {id:'nature',name:'自然・レジャー',x:6600,y:1200,color:'#b0d9a5',symbol:'🌲'},
+ {id:'logistics',name:'公共交通・物流',x:1300,y:3670,color:'#c0d3d7',symbol:'🚉'},
+ {id:'events',name:'イベント広場',x:3900,y:3700,color:'#e5c1ce',symbol:'🎪'},
+ {id:'homes',name:'住宅街',x:6500,y:3650,color:'#e2d2b2',symbol:'🏡'},
+ {id:'central',name:'セントラル広場',x:3900,y:2400,color:'#e9dcaa',symbol:'🌼'}
 ];
-const avatar={x:3900,y:2720};let tx=avatar.x,ty=avatar.y,vw=0,vh=0,dpr=1,zoom=1,last=performance.now(),route=[],placing=false,packing=false;
+const hubs=[
+ {id:'saijo',name:'西条の掲示板',kind:'hall',x:3400,y:2110,color:'#4e8fcd',board:'saijo'},
+ {id:'shop',name:'ものづくり工房',kind:'shop',x:1330,y:1080,color:'#7191a4'},
+ {id:'niihama',name:'新居浜の掲示板',kind:'hall',x:4400,y:2110,color:'#d47b70',board:'niihama'},
+ {id:'dome',name:'イベントドーム',kind:'dome',x:3900,y:3860,color:'#8ac2db'},
+ {id:'cafe',name:'まちのカフェ',kind:'cafe',x:3920,y:1130,color:'#c58e78'}
+];
+let scene='outdoor',riding=false,tramTipStop=-1;const avatar={x:3900,y:2500};let tx=avatar.x,ty=avatar.y,vw=0,vh=0,dpr=1,zoom=1,last=performance.now(),route=[],placing=false,packing=false;
 const keys=new Set();
 const fract=x=>x-Math.floor(x);
 function rnd(n){return fract(Math.sin(n*127.1+33.3)*43758.5453)}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
-function riverX(y,i){return (i===0?2520:5540)+125*Math.sin(y*.002+i*1.7)+42*Math.sin(y*.006+i)}
-function river(x,y){return [0,1].some(i=>Math.abs(x-riverX(y,i))<52)}
-const riverBridges=[1540,2660,3650];
-function bridge(y){return riverBridges.some(v=>Math.abs(y-v)<70)}
+// Removed geographic rivers/road barriers: walk freely between districts.
+function riverX(y,i){return 0}
+function river(x,y){return false}
+const riverBridges=[];
+function bridge(y){return true}
 function hrect(h){return h.kind==='dome'?{l:h.x-325,r:h.x+325,t:h.y-155,b:h.y+165}:{l:h.x-155,r:h.x+155,t:h.y-145,b:h.y+125}}
 function distSegment(x,y,a,b){let vx=b[0]-a[0],vy=b[1]-a[1];let t=clamp(((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy||1),0,1);return Math.hypot(x-(a[0]+t*vx),y-(a[1]+t*vy))}
-const gravel=[
- [[1550,2075],[1600,2390],[1850,2650],[2500,2700],[3200,2670],[3940,2700],[4620,2700],[5450,2630],[6390,2060]],
- [[3900,2710],[3890,2100],[4140,1650],[4300,1230]],
- [[1500,1950],[1770,1800],[2070,1630],[2400,1540],[3000,1630],[3500,1740],[4110,1760],[4630,1810],[5280,1670],[5920,1770],[6350,1890]],
- [[450,3460],[1400,3510],[2550,3530],[4000,3450],[5600,3490],[7000,3530]],
- [[1800,3530],[1900,3000],[1800,2730]],
- [[6200,3500],[6140,2900],[6380,2190]],
- [[4200,3510],[4360,2880]]
-];
-function gravelAt(x,y){for(let line of gravel)for(let i=1;i<line.length;i++)if(distSegment(x,y,line[i-1],line[i])<33)return true;return false}
-function roadAt(x,y){return Math.abs(y-(2850+55*Math.sin(x*.0009)))<58}
-function hillAt(x,y){return y>4200+150*Math.sin(x*.0014)+95*Math.sin(x*.004)}
-function seaAt(x,y){return y<470+42*Math.sin(x*.0013)+37*Math.cos(x*.0036)}
+const gravel=[];
+function gravelAt(x,y){return false}
+function roadAt(x,y){return false}
+function hillAt(x,y){return false}
+function seaAt(x,y){return false}
 function hubNear(x,y,pad=0){return hubs.some(h=>{let r=hrect(h);return x>r.l-pad&&x<r.r+pad&&y>r.t-pad&&y<r.b+pad})}
 function treeListForChunk(ix,iy){const arr=[];for(let i=0;i<38;i++){
  const seed=ix*100000+iy*9271+i*13;const x=ix*CH+35+rnd(seed+12)*(CH-70),y=iy*CH+35+rnd(seed+51)*(CH-70);
- if(x<50||x>W-50||y<510||seaAt(x,y)||hillAt(x,y)||river(x,y)||roadAt(x,y)||gravelAt(x,y)||hubNear(x,y,220)||bridge(y)&&river(x,y)||rnd(seed+22)<.28)continue;
+ if(x<50||x>W-50||y<50||y>H-50||hubNear(x,y,260)||Math.hypot(x-3900,y-2420)<620||rnd(seed+22)<.54)continue;
  arr.push({x,y,r:19+16*rnd(seed+110),type:Math.floor(rnd(seed+209)*4)});
  }return arr}
 const trees=[];const bins=new Map();const BIN=100;
@@ -58,12 +62,12 @@ for(let iy=0;iy<Math.ceil(H/CH);iy++)for(let ix=0;ix<Math.ceil(W/CH);ix++)for(co
 function treeHit(x,y,radius=10){const c=Math.floor(x/BIN),r=Math.floor(y/BIN);for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)for(const t of bins.get((c+i)+','+(r+j))||[])if(Math.hypot(x-t.x,y-t.y)<t.r*.63+radius)return true;return false}
 let houses=[];function saveHouses(){}
 function blocked(x,y,build=false){
- if(x<35||x>W-35||y<40||y>H-40||seaAt(x,y)||hillAt(x,y))return true;
- if(river(x,y)&&!bridge(y))return true;
+ if(scene!=='outdoor')return x<3540||x>4260||y<2060||y>2770;
+ if(x<35||x>W-35||y<40||y>H-40)return true;
  if(treeHit(x,y,build?85:8))return true;
  if(hubNear(x,y,build?235:25))return true;
  if(houses.some(h=>Math.hypot(x-h.x,y-h.y)<(build?170:76)))return true;
- if(build&&(roadAt(x,y)||gravelAt(x,y)||river(x,y)||y<650))return true;
+ if(build&&(Math.hypot(x-3900,y-2420)<780||Math.min(...zones.slice(0,6).map(z=>Math.hypot(z.x-x,z.y-y)))<240))return true;
  return false
 }
 function point(x,y){return {x,y}}
@@ -109,41 +113,94 @@ function drawHub(h){const x=h.x,y=h.y;
   ellipse(x+7,y+81,155,38,'#28503666');box(x-127,y-18,254,108,h.kind==='shop'?'#c8ced1':'#e8dfca');cx.fillStyle=h.color;cx.beginPath();cx.moveTo(x-143,y-17);cx.lineTo(x,y-126);cx.lineTo(x+143,y-17);cx.closePath();cx.fill();box(x-17,y+32,34,57,'#9e7858');for(let i of [-2,-1,1,2])box(x+i*49-11,y+5,22,26,'#a3d9ea');if(h.kind==='hall'){box(x-18,y-100,36,40,'#f5f4e6');ellipse(x,y-82,10,10,'#9ca7a1')}label(h.name,x,y+130,h.kind==='shop'?'#2a688d':'#426257');if(h.board){box(x+187,y+47,65,50,'#795436');box(x+193,y+52,53,35,'#efdbab');txt('📌',x+219,y+72,24)}
  }
 }
-function riverPath(i,top,bottom){const pts=[];for(let y=top-30;y<=bottom+30;y+=22)pts.push([riverX(y,i),y]);return pts}
-function paintGround(ix,iy){const x=ix*CH,y=iy*CH;box(x,y,CH,CH,'#a9d880');for(let k=0;k<140;k++){const xx=x+rnd(ix*1013+iy*33+k)*CH,yy=y+rnd(ix*773+iy*919+k+110)*CH;ellipse(xx,yy,2+rnd(k+ix)*4,2+rnd(k+iy)*3,k%3?'#8bc870':'#b8df91')} 
- // northern sea and southern mountain transitions are geographic motifs, not exact GIS data.
- if(y<850){cx.beginPath();cx.moveTo(x,y);for(let xx=x;xx<=x+CH+30;xx+=18)cx.lineTo(xx,470+42*Math.sin(xx*.0013)+37*Math.cos(xx*.0036));cx.lineTo(x+CH,y);cx.closePath();cx.fillStyle='#80c8ec';cx.fill();for(let i=0;i<18;i++){let xx=x+rnd(ix*343+iy*92+i)*CH,yy=y+rnd(ix*218+iy*31+i+33)*CH;if(seaAt(xx,yy))ellipse(xx,yy,12,2,'#e1f7ff80')}}
- if(y>3600){cx.beginPath();cx.moveTo(x,y+CH);cx.lineTo(x,y);for(let xx=x;xx<=x+CH+30;xx+=12)cx.lineTo(xx,4200+150*Math.sin(xx*.0014)+95*Math.sin(xx*.004));cx.lineTo(x+CH,y+CH);cx.closePath();cx.fillStyle='#6eaa6c';cx.fill()}
- for(let i=0;i<2;i++){const pts=riverPath(i,y,y+CH);line(pts,130,'#799c63');line(pts,111,'#dec993');line(pts,100,'#398fbc');line(pts,84,'#71cae7')}
- // national road east-west, slightly winding
- const rd=[];for(let xx=x-30;xx<=x+CH+40;xx+=25)rd.push([xx,2850+55*Math.sin(xx*.0009)]);line(rd,125,'#d1c6a0');line(rd,102,'#74868a');line(rd,2,'#fff4bd');
- // gravel network is retained as independent geometry
- for(let pts of gravel){const minx=Math.min(...pts.map(v=>v[0])),maxx=Math.max(...pts.map(v=>v[0])),miny=Math.min(...pts.map(v=>v[1])),maxy=Math.max(...pts.map(v=>v[1]));if(maxx<x-80||minx>x+CH+80||maxy<y-80||miny>y+CH+80)continue;line(pts,69,'#aa8856');line(pts,54,'#e2c395');line(pts,3,'#edd8b9')}
- // bridges align exactly with river crossings
- for(const by of riverBridges)if(by>y-95&&by<y+CH+95)for(let i=0;i<2;i++){
- const rx=riverX(by,i);box(rx-86,by-72,172,144,'#896947');for(let j=0;j<6;j++)box(rx-77+j*28,by-69,5,138,'#d5b07b');
+function districtAt(x,y){
+ if(Math.hypot((x-3900)*.95,(y-2400)*1.1)<660)return zones[6];
+ const col=x<2600?0:x<5200?1:2;
+ const row=y<2450?0:1;
+ return zones[row*3+col];
+}
+function paintGround(ix,iy){
+ const x=ix*CH,y=iy*CH;
+ for(let yy=y;yy<y+CH;yy+=30)for(let xx=x;xx<x+CH;xx+=30){
+  const d=districtAt(xx+15,yy+15),seed=ix*77+iy*91+xx*3+yy*7;
+  box(xx,yy,31,31,d.color);
+  if(rnd(seed)>.74)ellipse(xx+6+rnd(seed+8)*18,yy+6+rnd(seed+5)*18,2+rnd(seed+2)*4,2+rnd(seed+3)*2,'#ffffff42');
  }
  for(const t of trees)if(t.x>x-60&&t.x<x+CH+60&&t.y>y-60&&t.y<y+CH+60)drawTree(t);
- for(let k=0;k<16;k++){const xx=x+CH*rnd(ix*611+iy*991+k+31),yy=y+CH*rnd(ix*199+iy*771+k+64);if(!seaAt(xx,yy)&&!river(xx,yy)&&!roadAt(xx,yy)&&!gravelAt(xx,yy)&&!hillAt(xx,yy))ellipse(xx,yy,5,3,k%2?'#ffbed4':'#fff2a8')}
+ // Small shared props evoke community without loading image-heavy backgrounds.
+ for(let i=0;i<8;i++){
+  const seed=ix*733+iy*991+i*19,xx=x+CH*rnd(seed+11),yy=y+CH*rnd(seed+32);
+  if(hubNear(xx,yy,200)||Math.hypot(xx-3900,yy-2400)<620)continue;
+  const d=districtAt(xx,yy);
+  if(d.id==='nature'||d.id==='homes')ellipse(xx,yy,4,3,'#fcf4c9');
+  else if(d.id==='industrial'||d.id==='logistics')box(xx,yy,14,7,'#789b9299');
+  else ellipse(xx,yy,5,3,'#f8eee9');
+ }
+}
+const tramStops=[
+ {name:'工業',x:1050,y:1450},{name:'商業',x:3850,y:690},
+ {name:'自然・レジャー',x:6720,y:1450},{name:'住宅街',x:6720,y:3470},
+ {name:'イベント広場',x:4150,y:4150},{name:'セントラル広場',x:3900,y:2840},
+ {name:'公共交通・物流',x:1080,y:3510}
+];
+const TRAM_SPEED=180,TRAM_DWELL=12000;
+const tramLegs=tramStops.map((p,i)=>Math.hypot(tramStops[(i+1)%tramStops.length].x-p.x,tramStops[(i+1)%tramStops.length].y-p.y)/TRAM_SPEED*1000);
+const tramCycle=tramLegs.reduce((a,b)=>a+b+TRAM_DWELL,0);
+function tramState(time=Date.now()){
+ let t=((time%tramCycle)+tramCycle)%tramCycle;
+ for(let i=0;i<tramStops.length;i++){
+  const a=tramStops[i],b=tramStops[(i+1)%tramStops.length];
+  if(t<TRAM_DWELL)return{x:a.x,y:a.y,stop:i,remaining:TRAM_DWELL-t};
+  t-=TRAM_DWELL;
+  if(t<tramLegs[i]){const f=t/tramLegs[i];return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,stop:-1,next:(i+1)%tramStops.length}}
+  t-=tramLegs[i];
+ }
+ return{x:tramStops[0].x,y:tramStops[0].y,stop:0,remaining:0};
+}
+function drawRails(){
+ const pts=tramStops.map(p=>[p.x,p.y]);pts.push(pts[0]);
+ line(pts,21,'#c9b6a1');line(pts,12,'#706c64');line(pts,4,'#f7eee0');
+ for(const p of tramStops){ellipse(p.x,p.y,54,24,'#f8e9c9');label('🚋 '+p.name,p.x,p.y-55,'#745842')}
+}
+function drawTram(t){
+ ellipse(t.x+8,t.y+24,57,17,'#374a3750');
+ box(t.x-52,t.y-39,104,66,'#f7ead1');box(t.x-52,t.y-39,104,21,'#b84d43');
+ for(let i=0;i<4;i++)box(t.x-42+i*24,t.y-13,18,22,'#9bc3c6');
+ box(t.x-9,t.y-11,18,38,'#c9aa73');
+ ellipse(t.x-33,t.y+27,10,10,'#3e4750');ellipse(t.x+35,t.y+27,10,10,'#3e4750');
+ label('チンチン電車',t.x,t.y-69,'#924e46');
+}
+function drawInterior(){
+ box(3500,2010,800,820,'#d1ac80');box(3555,2070,690,650,'#fff0d0');
+ box(3555,2070,690,95,'#92ab90');label('☕ まちのカフェ',3900,2120,'#36594b');
+ for(const [x,y] of [[3710,2280],[4070,2280],[3710,2550],[4070,2550]]){
+  ellipse(x,y+26,105,42,'#c6ac87');ellipse(x,y,87,51,'#f4dbaf');
+  for(let a=0;a<4;a++)ellipse(x+Math.cos(a*Math.PI/2)*115,y+Math.sin(a*Math.PI/2)*68,27,19,'#83ad9f');
+ }
+ box(3540,2640,180,55,'#b58f67');label('🚪 外へ',3650,2670,'#795038');
 }
 const caches=new Map(),MAX_CACHE=28;
 function chunk(ix,iy){const key=ix+','+iy;if(caches.has(key)){const c=caches.get(key);caches.delete(key);caches.set(key,c);return c}
  const off=document.createElement('canvas');off.width=CH;off.height=CH;const old=cx;cx=off.getContext('2d');cx.translate(-ix*CH,-iy*CH);paintGround(ix,iy);cx=old;caches.set(key,off);if(caches.size>MAX_CACHE)caches.delete(caches.keys().next().value);return off}
 function draw(){cx=ctx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);ctx.fillStyle='#9cc7dc';ctx.fillRect(0,0,vw,vh);ctx.save();ctx.translate(vw/2-tx*zoom,vh/2-ty*zoom);ctx.scale(zoom,zoom);
  const left=tx-vw/zoom/2,top=ty-vh/zoom/2,right=tx+vw/zoom/2,bottom=ty+vh/zoom/2;
+ if(scene==='outdoor'){
  for(let y=Math.max(0,Math.floor(top/CH));y<=Math.min(Math.ceil(H/CH)-1,Math.floor(bottom/CH));y++)for(let x=Math.max(0,Math.floor(left/CH));x<=Math.min(Math.ceil(W/CH)-1,Math.floor(right/CH));x++){
  ctx.drawImage(chunk(x,y),x*CH,y*CH)
  }
+ drawRails();
+ }else drawInterior();
  const objects=[];
- for(const h of hubs)if(h.x>left-350&&h.x<right+350&&h.y>top-200&&h.y<bottom+240)objects.push({y:h.y+110,draw:()=>drawHub(h)});
- for(const h of houses)if(h.x>left-120&&h.x<right+120&&h.y>top-100&&h.y<bottom+90)objects.push({y:h.y+40,draw:()=>drawHouse(h)});
- for(const [id,p] of peers){if(id===myId)continue;const x=p.x*W,y=p.y*H;if(x<left-180||x>right+180||y<top-180||y>bottom+180)continue;
+ for(const h of (scene==='outdoor'?hubs:[]))if(h.x>left-350&&h.x<right+350&&h.y>top-200&&h.y<bottom+240)objects.push({y:h.y+110,draw:()=>drawHub(h)});
+ for(const h of (scene==='outdoor'?houses:[]))if(h.x>left-120&&h.x<right+120&&h.y>top-100&&h.y<bottom+90)objects.push({y:h.y+40,draw:()=>drawHouse(h)});
+ for(const [id,p] of peers){if(id===myId||((p.scene||'outdoor')!==scene))continue;const tram=tramState();const x=p.riding?tram.x:p.x*W,y=p.riding?tram.y:p.y*H;if(x<left-180||x>right+180||y<top-180||y>bottom+180)continue;
   objects.push({y:y+45,draw:()=>drawAvatar(x,y,p,p.name)});
  }
+ if(scene==='outdoor'){const t=tramState();objects.push({y:t.y+35,draw:()=>drawTram(t)});}
  objects.push({y:avatar.y+45,draw:()=>drawAvatar(avatar.x,avatar.y,{avatar:profile.avatar},profile.name+'（自分）')});
  objects.sort((a,b)=>a.y-b.y).forEach(v=>v.draw());
  if(placing){const x=avatar.x,y=avatar.y;label('🏡 空き地をクリック',x,y-95,'#567e60')}
- ctx.restore();drawMini();const near=nearestHub();$('loc').firstChild.textContent='📍 '+near.name+' 周辺';$('coords').textContent=`現在地 ${Math.round(avatar.x)}, ${Math.round(avatar.y)} / 広域 ${W}×${H}`
+ ctx.restore();drawMini();const near=nearestHub();$('loc').firstChild.textContent=scene==='outdoor'?'📍 '+districtAt(avatar.x,avatar.y).name+' エリア':'☕ まちのカフェ';$('coords').textContent=`現在地 ${Math.round(avatar.x)}, ${Math.round(avatar.y)} / 広域 ${W}×${H}`
 }
 // Chat bubbles are rendered in CSS-screen pixels so they remain readable at any zoom.
 // Keep every player's six most recent unexpired bubbles, each in its own comic-style panel.
@@ -211,11 +268,11 @@ const avatarCache=new Map();function drawAvatar(x,y,p,name){
  cx.save();cx.font=`${12/zoom}px sans-serif`;cx.textAlign='center';cx.lineWidth=3/zoom;cx.strokeStyle='#203d35';cx.strokeText(name,x,y+20/zoom);cx.fillStyle='#fff';cx.fillText(name,x,y+20/zoom);cx.restore();
  drawSpeechStack(x,y,p.id,p.id===myId||(!p.id&&name.endsWith('（自分）')));
 }
-function drawMini(){const w=mini.width,h=mini.height;mc.clearRect(0,0,w,h);mc.fillStyle='#aad988';mc.fillRect(0,0,w,h);
- mc.fillStyle='#83c9ed';mc.fillRect(0,0,w,27);mc.fillStyle='#6ba978';mc.fillRect(0,h-27,w,27);
- mc.strokeStyle='#65bee2';mc.lineWidth=6;for(let i=0;i<2;i++){mc.beginPath();for(let j=0;j<=h;j+=3){const y=j/h*H,x=riverX(y,i)/W*w;if(j===0)mc.moveTo(x,j);else mc.lineTo(x,j)}mc.stroke()}
- mc.strokeStyle='#7f8587';mc.lineWidth=6;mc.beginPath();for(let i=0;i<=w;i+=6){const x=i/w*W,y=(2850+55*Math.sin(x*.0009))/H*h;if(i===0)mc.moveTo(i,y);else mc.lineTo(i,y)}mc.stroke();
- for(let h0 of hubs){mc.fillStyle=h0.kind==='dome'?'#568eaf':'#df7e67';mc.beginPath();mc.arc(h0.x/W*w,h0.y/H*h,6,0,Math.PI*2);mc.fill()}
+function drawMini(){const w=mini.width,h=mini.height;mc.clearRect(0,0,w,h);
+ for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){mc.fillStyle=districtAt((x+4)/w*W,(y+4)/h*H).color;mc.fillRect(x,y,9,9)}
+ mc.strokeStyle='#7d7063';mc.lineWidth=2;mc.beginPath();tramStops.forEach((p,i)=>i?mc.lineTo(p.x/W*w,p.y/H*h):mc.moveTo(p.x/W*w,p.y/H*h));mc.closePath();mc.stroke();
+ for(const p of tramStops){mc.fillStyle='#fff5db';mc.fillRect(p.x/W*w-3,p.y/H*h-3,6,6)}
+ const p=tramState();mc.fillStyle='#c4524a';mc.beginPath();mc.arc(p.x/W*w,p.y/H*h,5,0,Math.PI*2);mc.fill();
  const px=avatar.x/W*w,py=avatar.y/H*h;mc.fillStyle='#243f48';mc.beginPath();mc.arc(px,py,6,0,Math.PI*2);mc.fill();mc.strokeStyle='#fff';mc.lineWidth=2;mc.stroke();
  mc.strokeStyle='#ffffffd0';mc.lineWidth=2;mc.strokeRect((tx-vw/(2*zoom))/W*w,(ty-vh/(2*zoom))/H*h,vw/zoom/W*w,vh/zoom/H*h)
 }
@@ -224,17 +281,21 @@ function toast(s){let e=$('toast');e.textContent=s;e.style.display='block';clear
 function showModal(title,desc,body){$('modaltitle').textContent=title;$('modaldesc').textContent=desc;$('modalbody').replaceChildren(body);$('modal').classList.add('open')}
 $('close').onclick=()=>$('modal').classList.remove('open');$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').classList.remove('open')});
 function board(id,name){openBoard(id)}
-function visit(h){if(h.board)board(h.board,h.name);else if(h.kind==='dome'){const e=document.createElement('div');e.textContent='🏟️ 将来のライブ・イベント・みんなの集合拠点！';showModal('水上ドーム','まだ館内マップはありません。',e)}else toast('🏭 水上塗装に到着！')}
+function visit(h){if(h.kind==='cafe'){enterCafe();return}if(h.board)board(h.board,h.name);else if(h.kind==='dome'){const e=document.createElement('div');e.textContent='🏟️ 将来のライブ・イベント・みんなの集合拠点！';showModal('水上ドーム','まだ館内マップはありません。',e)}else toast('🏭 水上塗装に到着！')}
 function requestPath(x,y){const p=findPath(x,y);if(p.length){route=p;toast('目的地まで道案内を開始したで！')}else toast('そこへは歩いて行けなさそうや。場所を変えてね')}
 canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;let x=tx+(e.clientX-vw/2)/zoom,y=ty+(e.clientY-vh/2)/zoom;
  if(placing){if(blocked(x,y,true)){toast('そこには家を置けないで。草地を選んでね');return}send({type:'home',pos:{x:x/W,y:y/H}});placing=false;toast('🏡 設置を申請したで！');return}
  if(packing){const h=houses.find(v=>v.id===ownerId&&Math.hypot(x-v.x,y-v.y)<130);if(!h){toast('自分の家をクリックしてね');return}send({type:'home',pos:null});packing=false;toast('📦 収納を申請したで！');return}
+ if(scene==='cafe'){if(x<3740&&y>2590){leaveCafe();return}requestPath(x,y);return}
+ const t=tramState();if(t.stop>=0&&Math.hypot(x-t.x,y-t.y)<145){send({type:'tram',action:'board'});return}
  const h=hubs.find(v=>Math.hypot(v.x-x,(v.y+55)-y)<190);if(h){visit(h);return}requestPath(x,y)});
 mini.addEventListener('pointerdown',e=>{const r=mini.getBoundingClientRect();requestPath((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H)});
 window.addEventListener('keydown',e=>{if(e.target.matches('textarea,input')||$('modal').classList.contains('open'))return;let k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault()}});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
-function go(h){requestPath(h.x,h.y+220)}
-$('board1').onclick=()=>go(hubs[0]);$('board2').onclick=()=>go(hubs[2]);$('company').onclick=()=>go(hubs[1]);$('dome').onclick=()=>go(hubs[3]);
+function enterCafe(){if(!connected)return toast('オンライン接続中だよ');if(scene!=='outdoor')return;if(Math.hypot(avatar.x-3920,avatar.y-1300)>310){requestPath(3920,1330);toast('☕ カフェの入口へ向かうで');return}send({type:'scene',scene:'cafe'})}
+function leaveCafe(){if(!connected)return;send({type:'scene',scene:'outdoor'})}
+function go(h){if(scene!=='outdoor')return toast('まず建物の外に出てね');requestPath(h.x,h.y+220)}
+$('cafe-enter').onclick=()=>enterCafe();$('room-exit').onclick=()=>leaveCafe();$('tram-board').onclick=()=>send({type:'tram',action:'board'});$('tram-leave').onclick=()=>send({type:'tram',action:'leave'});$('board1').onclick=()=>go(hubs[0]);$('board2').onclick=()=>go(hubs[2]);$('company').onclick=()=>go(hubs[1]);$('dome').onclick=()=>go(hubs[3]);
 $('house').onclick=()=>{placing=!placing;packing=false;toast(placing?'草地をクリックして家を置こう':'設置を中止したで')};
 $('pack').onclick=()=>{packing=!packing;placing=false;toast(packing?'しまいたい家をクリックしてね':'収納を中止したで')};
 $('plus').onclick=()=>{zoom=Math.min(1.8,Math.round((zoom+.2)*10)/10);$('scale').textContent=zoom.toFixed(1)+'×'};
@@ -248,9 +309,11 @@ function connect(){
  ws=new WebSocket(`${proto}//${location.host}/ws?room=${encodeURIComponent(room)}&owner=${ownerToken}&password=${encodeURIComponent(password)}`);
  ws.addEventListener('open',()=>{connected=true;$('network').textContent='オンライン';send({type:'name',name:profile.name});send({type:'avatar',avatar:profile.avatar})});
  ws.addEventListener('message',ev=>{let d;try{d=JSON.parse(ev.data)}catch{return}
- if(d.type==='welcome'){myId=d.id;peers.clear();for(const p of d.players)peers.set(p.id,p);const p=peers.get(myId);if(p){avatar.x=p.x*W;avatar.y=p.y*H;tx=avatar.x;ty=avatar.y;route=[]}
+ if(d.type==='welcome'){myId=d.id;scene=d.scene||'outdoor';riding=!!d.riding;peers.clear();for(const p of d.players)peers.set(p.id,p);const p=peers.get(myId);if(p){avatar.x=p.x*W;avatar.y=p.y*H;tx=avatar.x;ty=avatar.y;route=[]}
  houses=Object.entries(d.world?.homes||{}).map(([id,v])=>({id,x:v.x*W,y:v.y*H,name:v.name,color:'#ba7257'}));strokes.splice(0,strokes.length,...(d.world?.strokes||[]));redrawCanvas();}
- if(['join','name','avatar','move'].includes(d.type)){if(d.type==='move'&&d.id===myId)return;const p=peers.get(d.id)||{x:.5,y:.5,name:'参加者',avatar:null};Object.assign(p,d);peers.set(d.id,p)}
+ if(['join','name','avatar','move','scene','tram'].includes(d.type)){if(d.type==='move'&&d.id===myId)return;const p=peers.get(d.id)||{x:.5,y:.5,name:'参加者',avatar:null};Object.assign(p,d);peers.set(d.id,p)}
+ if(d.type==='scene'&&d.id===myId){scene=d.scene;riding=false;avatar.x=d.x*W;avatar.y=d.y*H;route=[];tx=avatar.x;ty=avatar.y;toast(scene==='cafe'?'☕ カフェへようこそ！':'🌳 おかえり！');}
+ if(d.type==='tram'&&d.id===myId){riding=!!d.riding;route=[];if(!riding){avatar.x=d.x*W;avatar.y=d.y*H;tx=avatar.x;ty=avatar.y}}
  if(d.type==='leave')peers.delete(d.id);
  if(d.type==='chat'){messages.push({id:d.id,text:d.text,until:performance.now()+30000});if(messages.length>100)messages=messages.slice(-100);}
  if(d.type==='home'){houses=houses.filter(h=>h.id!==d.id);if(d.pos)houses.push({id:d.id,x:d.pos.x*W,y:d.pos.y*H,name:d.pos.name,color:'#ba7257'});}
@@ -265,7 +328,7 @@ function connect(){
 }
 $('name').value=profile.name;
 $('name').addEventListener('input',()=>{profile.name=$('name').value.trim().slice(0,16)||'ゲスト';saveProfile();send({type:'name',name:profile.name})});
-$('share').addEventListener('click',async()=>{const u=new URL(location.href);u.searchParams.set('room',room);try{await navigator.clipboard.writeText(u.href);toast('招待リンクをコピーしたで！')}catch{prompt('リンクをコピーしてね',u.href)}});
+$('share').addEventListener('click',async()=>{const u=new URL(location.href);if(room!=='main')u.searchParams.set('room',room);else u.searchParams.delete('room');u.searchParams.delete('utm_source');u.searchParams.delete('v');try{await navigator.clipboard.writeText(u.href);toast('招待リンクをコピーしたで！')}catch{prompt('リンクをコピーしてね',u.href)}});
 $('chat-form').addEventListener('submit',e=>{e.preventDefault();const t=$('message').value.trim();if(!connected)return toast('接続中だよ');if(!t)return;send({type:'chat',text:t});$('message').value='';});
 $('fish').addEventListener('click',()=>{if(!connected)return toast('接続中だよ');$('fish').disabled=true;$('fish').textContent='🎣 ウキがピクピク…';setTimeout(()=>send({type:'fish'}),900);setTimeout(()=>{$('fish').disabled=false;$('fish').textContent='🎣 釣り'},5000)});
 $('art').addEventListener('click',()=>{$('art-dialog').hidden=false});$('art-close').addEventListener('click',()=>{$('art-dialog').hidden=true});
@@ -517,15 +580,36 @@ drawCanvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=drawPoi
     }
   }
   if(boardLabels[params.get('board')])openBoard(params.get('board'));
+  const noticeSeenKey='village-notice-seen-v1';let lastSeen=Number(localStorage.getItem(noticeSeenKey)||0),newestSeen=lastSeen;
+  async function checkNotices(){try{
+    const results=await Promise.all(['saijo','niihama'].map(b=>fetch(`/api/boards/${b}/posts`,{cache:'no-store'}).then(r=>r.ok?r.json():{posts:[]})));
+    let fresh=0;for(const result of results)for(const p of result.posts||[]){if(p.created_at>lastSeen)fresh++;newestSeen=Math.max(newestSeen,p.created_at)}
+    const badge=$('notice-count');badge.hidden=!fresh;badge.textContent=fresh>99?'99+':fresh;
+  }catch{}}
+  $('notices').onclick=()=>{lastSeen=newestSeen||Date.now();localStorage.setItem(noticeSeenKey,String(lastSeen));$('notice-count').hidden=true;
+    const panel=make('div','notice-picker');for(const [id,name] of [['niihama','新居浜'],['saijo','西条']]){const btn=make('button','',`📖 ${name}の掲示板を読む`);btn.onclick=()=>{$('modal').classList.remove('open');openBoard(id)};panel.append(btn)}
+    showModal('🔔 掲示板のお知らせ','読みたい掲示板を選んでね。',panel)
+  };
+  checkNotices();setInterval(checkNotices,60000);
 
 
 function tick(now){const dt=Math.min((now-last)/1000,.07);last=now;
+ const t=tramState();if(riding){avatar.x=t.x;avatar.y=t.y;route=[];}
+ const nearTram=scene==='outdoor'&&!riding&&t.stop>=0&&Math.hypot(avatar.x-t.x,avatar.y-t.y)<210;
+ $('tram-board').hidden=!nearTram;
+ $('room-exit').hidden=scene!=='cafe';$('cafe-enter').hidden=scene!=='outdoor'||Math.hypot(avatar.x-3920,avatar.y-1300)>270;
+ const canLeave=riding&&t.stop>=0;
+ $('tram-pop').hidden=!canLeave;
+ if(canLeave){$('tram-station').textContent='まもなく '+tramStops[t.stop].name;}
+ $('ontram').hidden=!riding;
+ if(riding)$('ontram').textContent='🚋 次の停留所：'+tramStops[t.next??(t.stop+1)%tramStops.length].name;
+
  let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  let dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
- if(dx||dy)route=[];else if(route.length){dx=route[0].x-avatar.x;dy=route[0].y-avatar.y;if(Math.hypot(dx,dy)<10){route.shift();dx=0;dy=0}}
- const n=Math.hypot(dx,dy);if(n){const step=Math.min(SPEED*dt,n),nx=avatar.x+dx/n*step,ny=avatar.y+dy/n*step;
+ if(riding){dx=0;dy=0;route=[]}if(dx||dy)route=[];else if(route.length){dx=route[0].x-avatar.x;dy=route[0].y-avatar.y;if(Math.hypot(dx,dy)<10){route.shift();dx=0;dy=0}}
+ const n=Math.hypot(dx,dy);if(n&&!riding){const step=Math.min(SPEED*dt,n),nx=avatar.x+dx/n*step,ny=avatar.y+dy/n*step;
  if(!blocked(nx,ny)){avatar.x=nx;avatar.y=ny;if(connected&&now-sendAt>65){send({type:'move',x:avatar.x/W,y:avatar.y/H});sendAt=now}}else if(route.length){route=[]}}
  tx+=(avatar.x-tx)*Math.min(1,dt*9);ty+=(avatar.y-ty)*Math.min(1,dt*9);
  draw();requestAnimationFrame(tick)}
-connect();requestAnimationFrame(tick);toast('🌳 オンライン西条・新居浜ワールドへようこそ！')
+connect();requestAnimationFrame(tick);toast('🌳 7つのエリアへようこそ！')
 })();

@@ -109,3 +109,13 @@
 .crop-actions{display:flex;justify-content:center;gap:12px}
 .crop-actions button{padding:11px 16px;background:#244854;border:1px solid #64898a;color:white;border-radius:9px}
 #crop-save{background:#b6eed9;color:#19342e;font-weight:700;border:0}
+
+/* v3: Tram UI — inactivity means stay aboard. */
+#tram-pop{position:fixed;z-index:18;right:18px;bottom:172px;min-width:260px;max-width:min(320px,calc(100vw - 24px));background:#fffdf5;color:#344b42;padding:16px;border:1px solid #dcd9c8;border-radius:19px;box-shadow:0 12px 45px #132b3255;display:flex;flex-direction:column;gap:10px}
+#tram-pop[hidden],#ontram[hidden],#tram-board[hidden],#cafe-enter[hidden],#room-exit[hidden],#notice-count[hidden]{display:none!important}
+#tram-station{font-size:17px;font-weight:800}#tram-pop button{border:0;background:#377c67;color:white;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer}#tram-pop small{color:#6e7a73;font-size:11px}
+#ontram{position:fixed;z-index:6;top:105px;right:14px;border-radius:999px;background:#fff9e5;color:#695142;padding:8px 14px;box-shadow:0 4px 12px #0002;font-size:12px;font-weight:750}
+#notice-count{background:#ef5d5d;color:white;border-radius:50px;font-size:11px;min-width:20px;display:inline-flex;justify-content:center;padding:2px 5px}
+@media(max-width:600px){#tram-pop{right:12px;left:12px;bottom:155px;max-width:none}#ontram{top:132px;right:12px}#bottom{bottom:8px}}
+
+.notice-picker{display:grid;gap:10px}.notice-picker button{border:0;border-radius:12px;padding:13px;background:#d9eedf;color:#244635;font-weight:800;cursor:pointer}
