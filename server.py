@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 from aiohttp import web, WSMsgType
 from board_api import register as register_boards
-
+from village_notice_api import register as register_village_notices
 ROOT = Path(__file__).resolve().parent
 ROOMS = {}
 WORLD = {}  # Room-scoped, in-memory demo state. Resets on restart.
@@ -290,6 +290,7 @@ async def ws_handler(request):
 app = web.Application()
 app.router.add_get('/', index)
 register_boards(app)
+register_village_notices(app)
 app.router.add_get('/health', health)
 app.router.add_get('/ws', ws_handler)
 app.router.add_static('/static/', ROOT / 'public', show_index=False)
