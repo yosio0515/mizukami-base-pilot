@@ -1,0 +1,392 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><title>Online Village | PLAYABLE 10 共有掲示板の試遊</title><style>
+:root{--ink:#233f3b;--pine:#194a47;--cream:#fff9ed;--gold:#d9a35c;--line:#c4d9ca}*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#d6e9d5;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif;color:var(--ink);user-select:none}canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:crosshair}button{font:inherit;cursor:pointer;border:0}#brand{position:fixed;top:17px;left:18px;background:#fffaf0ec;border:1px solid #ffffff;border-radius:18px;padding:11px 16px 12px;box-shadow:0 8px 28px #2e5d4630;pointer-events:none}#brand b{font-size:17px;letter-spacing:.025em}#brand small{display:block;color:#71897c;font-weight:600;font-size:11px;margin-top:3px}.pill{position:fixed;background:#fffdf2e8;border:1px solid #fff;border-radius:16px;box-shadow:0 6px 22px #37605129;padding:8px 12px;backdrop-filter:blur(9px)}#hint{top:18px;right:17px;font-size:12px;font-weight:700;max-width:36vw;text-align:right}#toolbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;background:#214b48d9;padding:9px;border-radius:19px;box-shadow:0 10px 24px #1b42443a;max-width:calc(100vw - 18px)}#toolbar button{background:#fffdf1;color:#28504a;border-radius:13px;padding:11px 16px;font-size:13px;font-weight:800;white-space:nowrap}#toolbar button:hover{background:#fff0c8}#toolbar button.active{background:#ffe2a3}#action{display:none;position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#faf3d9;color:#295449;padding:13px 24px;border:2px solid #fff;font-size:15px;font-weight:900;border-radius:30px;box-shadow:0 8px 28px #193f3b45}#action.visible{display:block}#action:active{transform:translateX(-50%) scale(.97)}#notice{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);background:#fffdf0f5;color:#26534b;padding:15px 22px;border:2px solid #ffffff;border-radius:22px;font-size:17px;font-weight:900;text-align:center;line-height:1.45;box-shadow:0 10px 38px #173b3b55;display:none;max-width:min(660px,92vw);white-space:normal;z-index:6;pointer-events:none}#notice.pet-celebrate{background:#fff4d7f8;color:#7a4b3b;font-size:19px;border-color:#fff7eb;animation:pop-reaction .24s ease-out}@keyframes pop-reaction{from{opacity:.2;transform:translateX(-50%) scale(.83) translateY(14px)}to{opacity:1;transform:translateX(-50%) scale(1) translateY(0)}}#status{position:fixed;right:18px;bottom:102px;font-size:11px;color:#516e60;background:#fffbefdb;border-radius:10px;padding:8px 11px}#pad{position:fixed;left:17px;bottom:105px;width:98px;height:98px;border:2px solid #ffffffb3;border-radius:50%;background:#ffffff7a;display:none;align-items:center;justify-content:center;touch-action:none}#pad:after{content:'';width:38px;height:38px;border-radius:50%;background:#477b6abb;box-shadow:0 0 0 2px white}#pad-knob{position:absolute;left:29px;top:29px;width:38px;height:38px;pointer-events:none}#modal{position:fixed;inset:0;background:#0c282d75;display:none;align-items:center;justify-content:center;padding:14px;z-index:8;backdrop-filter:blur(4px)}#modal.open{display:flex}.panel{background:#fffdf3;border:1px solid white;border-radius:23px;width:min(480px,96vw);max-height:86vh;overflow:auto;box-shadow:0 18px 60px #102e3766;padding:22px}.panel h2{margin:2px 0 8px;font-size:22px}.panel p{line-height:1.7;font-size:13px;color:#587264}.panel header{display:flex;align-items:center;justify-content:space-between}#close{background:#e9f1e5;border-radius:11px;padding:6px 12px;font-size:17px}.place-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.place-grid button{padding:12px;text-align:left;border-radius:12px;background:#e8f3e6;color:#28504a;font-weight:800}.place-grid button span{font-size:11px;display:block;font-weight:500;margin-top:4px}.guide{font-size:12px;line-height:1.8;padding-left:20px;color:#4d6960}.small{font-size:11px;color:#7b9386}.swatches{display:flex;gap:6px}.swatches button{width:32px;height:32px;border:3px solid #fff;outline:1px solid #a9c6b5;border-radius:50%}#homebar{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:#fff9ecf4;padding:9px;border-radius:18px;box-shadow:0 4px 18px #3333}#homebar button{background:#245f54;color:white;border-radius:10px;padding:9px 14px;font-size:12px;font-weight:800}#homebar b{font-size:13px;padding:0 8px}#homebar.visible{display:flex}#mobile-legend{display:none}@media(max-width:680px){#brand{top:9px;left:9px;padding:8px 10px}#brand b{font-size:13px}#hint{top:9px;right:9px;font-size:10px;max-width:43vw}#toolbar{bottom:8px;gap:5px;padding:6px}#toolbar button{padding:9px 10px;font-size:11px}#action{bottom:68px}#notice{bottom:133px;font-size:15px;padding:11px 16px}#notice.pet-celebrate{font-size:17px}#status{display:none}#pad{display:flex}#homebar{top:66px}#homebar button{padding:8px}}
+.pet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.pet-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid #d8e7da;border-radius:14px;padding:12px;background:#f1f7ec;color:#345c4c;text-align:left}.pet-symbol{font-size:24px}.pet-tile small{font-size:11px;color:#668378}.pet-track{height:7px;background:#dce8dc;width:100%;border-radius:8px;overflow:hidden}.pet-track i{display:block;height:100%;background:#ed9baa;border-radius:8px}
+
+.unread{display:inline-block;background:#d65f56;color:white;border-radius:12px;min-width:19px;text-align:center;padding:1px 5px;font-size:11px}.unread[hidden]{display:none}
+.post-tabs{display:flex;gap:6px;margin:8px 0 13px}.post-tabs button{flex:1;border-radius:11px;padding:9px 7px;background:#e7eee4;color:#386057;font-size:12px;font-weight:800}.post-tabs button.selected{background:#285d54;color:white}
+.post-card{background:#fff;border:1px solid #dbe7da;padding:13px;border-radius:14px;margin:10px 0;box-shadow:0 2px 6px #38604a0d}.post-card h3{font-size:15px;margin:7px 0;line-height:1.45}.post-card p{margin:4px 0 10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#46665a}.post-kicker{font-size:11px;color:#74877a;display:flex;gap:5px;align-items:center;flex-wrap:wrap}.post-chip{background:#e4f1eb;color:#295b50;border-radius:9px;padding:3px 7px}.post-actions{display:flex;gap:5px;flex-wrap:wrap}.post-actions button,.board-submit{background:#e6f3e9;border-radius:9px;padding:8px 11px;color:#2b594f;font-size:12px;font-weight:800}.post-actions button.primary,.board-submit{background:#28665a;color:white}.post-unread{border-color:#e0b15d;background:#fffdf5}.board-field{display:grid;gap:5px;margin:11px 0;font-size:12px;color:#526b5e;font-weight:800}.board-field input,.board-field textarea,.board-field select{width:100%;font:inherit;background:#fff;border:1px solid #b8d3c3;border-radius:9px;padding:10px;color:#284b42;user-select:text}.board-field textarea{min-height:85px;resize:vertical}.board-help{font-size:11px;color:#678276;line-height:1.5}.board-stat{background:#f0f6eb;border-radius:12px;padding:10px;font-size:12px;color:#42695c;margin:10px 0}
+@media(max-width:680px){#toolbar{max-width:calc(100vw - 12px);overflow-x:auto;justify-content:flex-start;left:8px;right:8px;transform:none}#toolbar button{flex-shrink:0}.panel{padding:15px}}
+
+/* PLAYABLE 09: Reading acknowledgement is an action, not the default state. */
+.post-card.post-unread{border:2px solid #e1ae4f;background:#fffdf4;box-shadow:0 4px 14px #ad792b16}
+.post-card.post-confirmed{border-color:#dbe5de;background:#f9fbf8;opacity:.87}
+.post-card.post-confirmed h3{color:#536d62}
+.post-kicker .post-state{border-radius:20px;padding:3px 9px;font-weight:900;letter-spacing:.02em}
+.post-kicker .post-state.unchecked{background:#ffe6b3;color:#774a14}
+.post-kicker .post-state.checked{background:#e1ece5;color:#456c56}
+.post-actions button.confirm-action{background:#f4c56f;color:#4a3521;border:2px solid #d29b40;font-weight:900;font-size:13px;min-height:42px;box-shadow:0 3px 0 #ba813f}
+.post-actions button.confirm-action:active{transform:translateY(2px);box-shadow:0 1px 0 #ba813f}
+.post-actions .confirm-done{color:#56816c;background:#e8f2e9;border-radius:9px;display:inline-flex;align-items:center;padding:8px 12px;font-weight:800;font-size:12px;min-height:42px}
+</style></head><body>
+<canvas id="world" aria-label="歩けるセントラル広場"></canvas>
+<div id="brand"><b>🌿 Online Village</b><small>PLAYABLE 10 · 共有できる掲示板</small></div>
+<div id="hint" class="pill">地面をタップして歩く · WASDでも移動</div>
+<div id="notice"></div><button id="action"></button>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">共有掲示板へ接続中…</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="modal"><div class="panel"><header><h2 id="mtitle"></h2><button id="close">×</button></header><p id="mdesc"></p><div id="mbody"></div></div></div>
+<script>
+(()=>{'use strict';
+const cv=document.getElementById('world'),g=cv.getContext('2d');const $=x=>document.getElementById(x);const TAU=2*Math.PI;
+const world={w:7800,h:4800};const OFFSET={x:2600,y:1500};const pedestrianSpeed=190;let vw=innerWidth,vh=innerHeight,dpr=1,zoom=.78,scene='outdoor',edit=false,gameTime=0,last=performance.now(),tramPassenger=false,camera={x:3900,y:2500},routeTarget=null,routePath=[],keys=new Set(),dragFurniture=null,pad={x:0,y:0,active:false},near=null,tramStopId=-1;
+const player={x:3940,y:2710,r:17};const fountain={x:1310,y:860};const cafe={x:1695,y:605,w:320,h:250,door:{x:1695,y:783}};const station={x:840,y:605,w:355,h:265,door:{x:845,y:794}};const stations=[{name:'工業',x:1120,y:1320},{name:'商業',x:3670,y:1050},{name:'自然・レジャー',x:6460,y:1450},{name:'住宅街',x:6500,y:3640},{name:'イベント広場',x:3920,y:4020},{name:'交通・物流',x:1050,y:3630},{name:'セントラル広場',x:3680,y:3040}];
+const trackControl=[[1050,2000],[980,1150],[1980,720],[3640,660],[5330,790],[6820,1440],[6990,2900],[6660,3820],[5280,4230],[3800,4320],[2200,4100],[960,3670],[870,2650],[1850,2300],[2680,2650],[3650,3190],[4720,2830],[5340,2150],[4640,1390],[3300,1390],[2210,1810]];
+const trees=[[480,360,1],[565,300,1],[650,370,2],[2020,355,1],[2125,370,2],[2240,450,1],[2240,710,1],[2190,1230,1],[2040,1370,1],[1840,1380,2],[520,1310,2],[660,1400,1],[820,1310,1],[960,1440,2],[1460,1450,1],[890,400,2],[1760,280,1],[1430,240,2],[1160,245,1],[1040,460,2]];
+let ownerPreview=false;try{ownerPreview=localStorage.getItem('village_playable02_owner_preview')==='yes'}catch{}let furniture=[{id:1,x:460,y:430,type:'table'},{id:2,x:720,y:445,type:'table'},{id:3,x:595,y:655,type:'sofa'},{id:4,x:305,y:680,type:'plant'},{id:5,x:835,y:710,type:'plant'}];try{let saved=JSON.parse(localStorage.getItem('village_playable01_furniture')||'null');if(Array.isArray(saved)&&saved.length===5&&saved.every(f=>typeof f.x==='number'&&typeof f.y==='number'))furniture=saved;}catch{}
+
+// PLAYABLE 03: lightweight, independent animal objects. No physics blockers.
+const PET_KEY='online_village_playable03_affinity_v1';
+const PET_DAILY_LIMIT=8; // continuous-day visits unlock a higher daily cap
+const petDefs=[
+ {id:'dog_mugi',kind:'dog',name:'むぎ',x:3995,y:2740,coat:'#d4a66e',accent:'#76583e',mood:'friendly'},
+ {id:'dog_taro',kind:'dog',name:'タロ',x:1510,y:1700,coat:'#d6c8b0',accent:'#8a8175',mood:'curious'},
+ {id:'cat_mike',kind:'cat',name:'みけ',x:4910,y:3180,coat:'#e4c9a2',accent:'#9e7155',mood:'shy'},
+ {id:'cat_sora',kind:'cat',name:'そら',x:3330,y:1280,coat:'#b1bec3',accent:'#667d8f',mood:'curious'},
+ {id:'cat_shiro',kind:'cat',name:'しろ',x:6350,y:3540,coat:'#f2e9d9',accent:'#b5a18e',mood:'friendly'}
+];
+// PLAYABLE 06: A pet chooses a new neighborhood each local calendar day.
+// Spots are fixed within each broad neighborhood for a lightweight, reproducible demo.
+const petSpots=[
+ {area:'セントラル広場',x:4000,y:2780},{area:'セントラル広場',x:3490,y:2860},
+ {area:'商業エリア',x:3540,y:1180},{area:'商業エリア',x:4260,y:1430},
+ {area:'住宅街',x:6210,y:3260},{area:'住宅街',x:6660,y:3600},
+ {area:'自然・レジャー',x:6160,y:1790},{area:'自然・レジャー',x:6720,y:2270},
+ {area:'工業エリア',x:1430,y:1550},{area:'工業エリア',x:1790,y:1900},
+ {area:'交通・物流',x:1340,y:3430},{area:'イベント広場',x:4080,y:3850}
+];
+function petSpotFor(id,day){let seed=0;for(const ch of id+'|'+day)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;return petSpots[seed%petSpots.length]}
+const petState=petDefs.map((p,i)=>({...p,homeX:p.x,homeY:p.y,phase:i*1.87,angle:i*2.28,walkUntil:0,restUntil:0,affinity:0,emoteUntil:0,emote:'',lastTouch:-999,sleep:false}));
+let affection={};try{const v=JSON.parse(localStorage.getItem(PET_KEY)||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))affection=v;}catch{}
+function localDay(){let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+let petLocationDay='';function refreshPetLocations(){const day=localDay();if(day===petLocationDay)return;petLocationDay=day;petState.forEach(p=>{const spot=petSpotFor(p.id,day);p.area=spot.area;p.homeX=spot.x;p.homeY=spot.y;p.x=spot.x;p.y=spot.y;p.walkUntil=0;p.restUntil=0;});}
+refreshPetLocations();
+function dayDiff(a,b){if(!/^\d{4}-\d{2}-\d{2}$/.test(a||'')||!/^\d{4}-\d{2}-\d{2}$/.test(b||''))return 999;return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000)}
+function petStats(p){let v=affection[p.id];if(!v||typeof v!=='object')v={value:0,day:'',earned:0,streak:0};return {value:Math.max(0,Math.min(100,Number(v.value)||0)),day:v.day||'',earned:Number(v.earned)||0,streak:Math.max(0,Number(v.streak)||0)}}
+function streakFor(v,day){const delta=dayDiff(v.day,day);return delta===0?Math.max(1,v.streak||1):delta===1?Math.max(1,v.streak+1):1}
+function dailyAllowance(streak){return Math.min(PET_DAILY_LIMIT,3+streak)}
+function persistPet(){try{localStorage.setItem(PET_KEY,JSON.stringify(affection))}catch{}}
+function affectionName(score){return score>=100?'大親友':score>=80?'とっても仲良し':score>=60?'仲良し':score>=40?'顔なじみ':score>=20?'慣れてきた':'はじめまして'}
+function petNear(x,y,limit=145){let best=null,dist=limit;for(const p of petState){const d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=p}}return best}
+function petInteract(p){if(!p||scene!=='outdoor'||tramPassenger)return;const d=Math.hypot(player.x-p.x,player.y-p.y);if(d>170){setRoute(p.x+45,p.y+55);toast('🐾 '+p.name+'の近くまで移動してください。');return}
+ const current=petStats(p),day=localDay(),streak=streakFor(current,day),earned=current.day===day?current.earned:0;
+ if(gameTime-p.lastTouch<2.8){p.emote='♪';p.emoteUntil=gameTime+1.5;return toast('🐾 '+p.name+'はうれしそうです！',true)}
+ // First interaction of each calendar day is worth 2 or 3 points, later pets only 1 point.
+ // A chain of days slowly increases the daily ceiling, never decreases earned affection.
+ const allowance=dailyAllowance(streak),gain=earned===0?Math.min(3,allowance):1;
+ const amount=Math.min(Math.max(0,allowance-earned),gain,100-current.value);p.lastTouch=gameTime;
+ if(amount>0){const newValue=current.value+amount;affection[p.id]={value:newValue,day,earned:earned+amount,streak};persistPet();p.emote='♥';p.emoteUntil=gameTime+2.5;p.sleep=false;
+  toast((p.kind==='dog'?'🐕 ':'🐈 ')+p.name+'をなでました！ ♥ +'+amount+'　'+newValue+'/100　連続'+streak+'日',true);
+ }else{p.emote='♪';p.emoteUntil=gameTime+2.2;toast(current.value>=100?'♥ '+p.name+'と大親友です！':'🐾 '+p.name+'は満足そうです。また明日会いに来てください。',true)}
+}
+function petBrain(dt){refreshPetLocations();if(scene!=='outdoor')return;for(const p of petState){const score=petStats(p).value;
+ if(gameTime>p.restUntil){const seed=(p.phase*19.7+Math.floor(gameTime/6)*3.3);p.angle=Math.sin(seed)*Math.PI*1.3;p.walkUntil=gameTime+3+(Math.sin(seed*1.21)+1)*2.5;p.restUntil=gameTime+9+(Math.cos(seed*.62)+1)*4.5;p.sleep=false;}
+ const d=Math.hypot(player.x-p.x,player.y-p.y);let vx=Math.cos(p.angle),vy=Math.sin(p.angle);
+ if(score>=40&&d<330&&d>95){vx=(player.x-p.x)/d;vy=(player.y-p.y)/d;p.sleep=false;}
+ else if(p.mood==='shy'&&score<20&&d<90){vx=(p.x-player.x)/Math.max(d,1);vy=(p.y-player.y)/Math.max(d,1);p.sleep=false;}
+ else if(gameTime>p.walkUntil){p.sleep=gameTime>p.walkUntil+3;continue;}
+ const speed=p.kind==='dog'?35:24;const nx=p.x+vx*speed*dt,ny=p.y+vy*speed*dt;
+ if(nx>100&&nx<world.w-100&&ny>100&&ny<world.h-100&&Math.hypot(nx-p.homeX,ny-p.homeY)<460){p.x=nx;p.y=ny;p.angle=Math.atan2(vy,vx);}else{p.angle+=Math.PI*.7;p.walkUntil=gameTime+1.2;}
+ }}
+function paintPet(p){const t=gameTime+p.phase,walk=!p.sleep&&gameTime<p.walkUntil;
+ const bob=walk?Math.sin(t*8)*2:0;g.save();g.translate(p.x,p.y+bob);
+ ell(0,22,39,11,'#375a4f42');
+ const light=p.coat,dark=p.accent;
+ if(p.kind==='dog'){
+   // body, tail, ears, muzzle. Upright regardless of walking direction.
+   g.save();g.translate(24,3);g.rotate(Math.sin(t*6)*.24);ell(0,0,8,20,light);g.restore();
+   ell(0,5,29,22,light);ell(-16,-27,12,23,dark);ell(16,-27,12,23,dark);
+   ell(0,-17,27,26,light);ell(0,-5,17,12,'#f8e2c8');
+   ell(-9,-19,3.3,4,'#3b3633');ell(9,-19,3.3,4,'#3b3633');ell(0,-7,4,3,'#4f4037');
+   g.strokeStyle='#76564c';g.lineWidth=2;g.beginPath();g.arc(0,-4,7,0,Math.PI);g.stroke();
+   for(const x of [-14,14])ell(x,22,7,6,dark);
+ }else{
+   g.save();g.translate(24,8);g.rotate(Math.sin(t*3)*.24);g.strokeStyle=dark;g.lineWidth=10;g.lineCap='round';g.beginPath();g.moveTo(0,10);g.quadraticCurveTo(17,-20,11,-27);g.stroke();g.restore();
+   ell(0,7,25,20,light);polygon([[-22,-25],[-21,-48],[-3,-30]],light);polygon([[22,-25],[21,-48],[3,-30]],light);
+   ell(0,-24,25,24,light);ell(-17,-35,7,10,dark);ell(17,-35,7,10,dark);
+   if(p.sleep){g.strokeStyle='#524c47';g.lineWidth=2;for(const x of [-9,9]){g.beginPath();g.arc(x,-25,5,0,Math.PI);g.stroke();}}
+   else{ell(-9,-25,3,4,'#344342');ell(9,-25,3,4,'#344342')}
+   polygon([[-4,-15],[4,-15],[0,-11]],'#b97e82');g.strokeStyle='#5b4e47';g.lineWidth=1.5;
+   for(const side of [-1,1])for(const q of [-1,1]){g.beginPath();g.moveTo(side*4,-13);g.lineTo(side*24,-13+q*5);g.stroke()}
+   for(const x of [-13,13])ell(x,22,6,5,light);
+ }
+ if(p.emoteUntil>gameTime){const y=-69-(1-(p.emoteUntil-gameTime)/2.5)*12;g.font='bold 27px sans-serif';g.textAlign='center';g.fillStyle=p.emote==='♥'?'#ee789a':'#e5a75a';g.fillText(p.emote,0,y)}
+ g.restore();}
+function showPetBook(){modal('🐾 街のどうぶつ','犬2匹・猫3匹が暮らしています。居場所は日替わりです。地区のヒントを頼りに探してみましょう。',body=>{
+ let wrap=document.createElement('div');wrap.className='pet-grid';for(const p of petState){let v=petStats(p);let b=document.createElement('button');b.className='pet-tile';b.innerHTML=`<span class="pet-symbol">${p.kind==='dog'?'🐕':'🐈'}</span><b>${p.name}</b><small>${affectionName(v.value)}</small><span class="pet-track"><i style="width:${v.value}%"></i></span><small>♥ ${v.value}/100 · 連続${v.day?streakFor(v,localDay()):0}日目</small>`;
+ let clue=document.createElement('small');clue.textContent='今日の目撃情報：'+p.area; b.append(clue);
+ b.onclick=()=>{close();if(scene==='interior')exitCafe();if(tramPassenger){toast('電車を降りてから探してみましょう。');return}let a=petSpots.find(s=>s.area===p.area);setRoute(a.x,a.y);toast('🐾 '+p.area+'付近で目撃されています。近くを探してみましょう。')};wrap.append(b)}body.append(wrap);
+ let note=document.createElement('p');note.textContent='初日は1匹につき最大4ポイント。連日訪問すると1日最大8ポイントまで少しずつ増える。同じ日に何度もなでると獲得量は減る。お休みすると連続日数は1日目からになりますが、なつき度は減らない。保存先はこのブラウザのみです。';body.append(note);
+ });}
+
+const C={grass:'#abd29b',ink:'#28574a',sea:'#a8d6d3'};
+function resize(){vw=innerWidth;vh=innerHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);cv.style.width=vw+'px';cv.style.height=vh+'px'}resize();addEventListener('resize',resize);
+function ell(x,y,rx,ry,fill){g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fillStyle=fill;g.fill()}
+function rr(x,y,w,h,r,fill,stroke=null,lw=1){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=lw;g.strokeStyle=stroke;g.stroke()}}
+function text(s,x,y,size=16,col='#294e44',weight=700,align='center'){g.fillStyle=col;g.font=`${weight} ${size}px system-ui,sans-serif`;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y)}
+function line(pts,color,width=1,dash=[]){if(pts.length<2)return;g.beginPath();g.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)g.lineTo(...pts[i]);g.lineJoin='round';g.lineCap='round';g.lineWidth=width;g.strokeStyle=color;g.setLineDash(dash);g.stroke();g.setLineDash([])}
+function polygon(pts,fill,stroke=null,width=1){g.beginPath();g.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)g.lineTo(...pts[i]);g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}}
+function vignette(){let grad=g.createRadialGradient(1300,850,80,1300,850,1400);grad.addColorStop(0,'#ffffff00');grad.addColorStop(1,'#315b3b20');g.fillStyle=grad;g.fillRect(0,0,world.w,world.h)}
+function backdrop(){g.fillStyle='#b5d99d';g.fillRect(0,0,world.w,world.h);rr(0,0,world.w,400,0,'#afd7ad');rr(0,1260,world.w,380,0,'#a7d49d');
+ // meadow grains, carefully sparse and cheap
+ for(let i=0;i<1750;i++){let x=(i*743.23)%world.w,y=(i*359.77)%world.h;ell(x,y,2+(i%4),1+(i%3),i%5?'#dce9ad80':'#ffffff80')}
+ // north flower garden / seasonal beds
+ ell(1320,256,380,140,'#d5e8ae');for(let i=0;i<65;i++){let a=i*2.39996,x=1320+Math.cos(a)*(50+i*3.1),y=260+Math.sin(a)*(20+i*1.2);ell(x,y,5,3,i%3?'#f4b9ba':'#fff5ad')}
+ // cobbled plaza, with a continuous soft transition
+ ell(1310,865,605,390,'#b8d0a3');ell(1310,855,530,330,'#efe2c4');ell(1310,855,505,309,'#f8ead1');
+ for(let r=105;r<520;r+=70){g.beginPath();g.ellipse(1310,855,r,r*.61,0,0,TAU);g.strokeStyle='#d8bf9e9a';g.lineWidth=5;g.stroke()}
+ for(let a=0;a<TAU;a+=Math.PI/12){line([[1310+110*Math.cos(a),855+67*Math.sin(a)],[1310+498*Math.cos(a),855+306*Math.sin(a)]],'#dec7a782',3)}
+ // lower field and tiny flower patches
+ ell(1820,1410,380,155,'#a0cb8a');for(let i=0;i<60;i++){let a=i*5.63,x=1860+Math.cos(a)*(38+i*2.4),y=1380+Math.sin(a)*(17+i*.85);ell(x,y,5,3,i%3?'#f1a6b2':'#f8ecaa')}
+ vignette()}
+// Closed Catmull-Rom curve (constant-ish arc-length lookup)
+function catmull(p0,p1,p2,p3,t){let t2=t*t,t3=t2*t;return [0,1].map(k=>.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3))}
+const rail=[];for(let i=0;i<trackControl.length;i++){for(let k=0;k<45;k++)rail.push(catmull(trackControl[(i+trackControl.length-1)%trackControl.length],trackControl[i],trackControl[(i+1)%trackControl.length],trackControl[(i+2)%trackControl.length],k/45))}
+let length=0;const lengths=[0];for(let i=1;i<rail.length;i++){length+=Math.hypot(rail[i][0]-rail[i-1][0],rail[i][1]-rail[i-1][1]);lengths.push(length)}length+=Math.hypot(rail[0][0]-rail.at(-1)[0],rail[0][1]-rail.at(-1)[1]);
+function railAt(u){let d=((u%1)+1)%1*length;let lo=0,hi=lengths.length-1;while(lo<hi){let m=(lo+hi+1)>>1;if(lengths[m]<=d)lo=m;else hi=m-1}let j=lo,n=(j+1)%rail.length,seg=(n===0?length:lengths[n])-lengths[j],t=seg?Math.min(1,(d-lengths[j])/seg):0;return {x:rail[j][0]+(rail[n][0]-rail[j][0])*t,y:rail[j][1]+(rail[n][1]-rail[j][1])*t,angle:Math.atan2(rail[n][1]-rail[j][1],rail[n][0]-rail[j][0])}}
+function closestRail(x,y){let k=0,bd=Infinity;for(let i=0;i<rail.length;i++){let d=(x-rail[i][0])**2+(y-rail[i][1])**2;if(d<bd){bd=d;k=i}}return lengths[k]/length}
+const stopUs=stations.map(s=>closestRail(s.x,s.y));
+// Physical station order is determined by arc length, NOT the order of the station labels.
+// Two cars use the same route in opposite directions. Both stop at every station.
+const stopOrder=stations.map((_,i)=>i).sort((a,b)=>stopUs[a]-stopUs[b]);
+function nextStopFor(tram){const index=stopOrder.indexOf(tram.stop);return stopOrder[(index+tram.dir+stopOrder.length)%stopOrder.length]}
+const trams=[{id:1,u:stopUs[6],dir:1,speed:330,wait:3,stop:6,x:0,y:0,angle:0},
+             {id:2,u:stopUs[2],dir:-1,speed:330,wait:3,stop:2,x:0,y:0,angle:0}];
+let boardedTram=null;
+function advanceTram(tram,dt){if(tram.wait>0){tram.wait=Math.max(0,tram.wait-dt)}else{
+ const next=nextStopFor(tram);
+ const dist=(tram.dir===1?(stopUs[next]-tram.u+1)%1:(tram.u-stopUs[next]+1)%1)*length;
+ if(dist<4){tram.u=stopUs[next];tram.stop=next;tram.wait=4.7}
+ else tram.u=(tram.u+tram.dir*Math.min(tram.speed*dt,dist/2)/length+1)%1;
+ }let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;}
+function paintRails(){line(rail,'#5e685f',30);line(rail,'#e7dfc9',25);line(rail,'#ad9379',14);line(rail,'#e4e4df',3);for(let i=0;i<rail.length;i+=5){let p=rail[i],q=rail[(i+1)%rail.length],a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2;line([[p[0]-Math.cos(a)*11,p[1]-Math.sin(a)*11],[p[0]+Math.cos(a)*11,p[1]+Math.sin(a)*11]],'#745c4b',6)}for(let s of stations){let u=closestRail(s.x,s.y),p=railAt(u);ell(p.x,p.y+10,59,24,'#53664c44');ell(p.x,p.y,55,19,'#f6ecc9');ell(p.x,p.y,41,14,'#fff9dd');g.save();g.translate(p.x,p.y);g.rotate(p.angle);line([[-33,-4],[33,-4]],'#fff6df',5);g.restore()}}
+function paintTram(tram){let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;g.save();g.translate(p.x,p.y);g.rotate(Math.cos(p.angle)<0?p.angle+Math.PI:p.angle);ell(0,17,72,17,'#273e3a4c');rr(-61,-26,122,48,14,'#983f2b','#fff6e0',5);rr(-57,-34,114,44,12,'#eacb8b','#80573f',4);rr(-44,-29,23,24,3,'#9dcfdb');rr(-13,-29,28,24,3,'#9dcfdb');rr(25,-29,21,24,3,'#9dcfdb');rr(-57,11,114,8,2,'#cc674c');for(let x of [-45,45])ell(x,21,8,8,'#343e40');rr(-61,-6,6,10,2,'#ffe9ad');rr(55,-7,7,10,2,'#fff6cb');g.restore()}
+function flowerBed(x,y,scale=1){g.save();g.translate(x,y);g.scale(scale,scale);ell(0,0,62,32,'#719a62');ell(0,-7,58,25,'#8ab977');for(let i=0;i<13;i++){let a=i*2.4,r=9+Math.sqrt(i)*12;ell(Math.cos(a)*r,Math.sin(a)*r*.4-10,5,5,['#f9cf89','#f7a4b4','#fff3d7'][i%3])}g.restore()}
+function tree(x,y,size=1){g.save();g.translate(x,y);g.scale(size,size);ell(0,29,52,20,'#44754c38');rr(-9,-25,18,59,4,'#846549');ell(-26,-30,39,35,'#63ac72');ell(21,-48,41,39,'#7fc488');ell(-4,-70,36,34,'#9bcd8e');ell(-34,-46,21,22,'#91cf9b');g.restore()}
+function lamp(x,y){ell(x,y+4,18,7,'#48654c30');rr(x-4,y-76,8,80,3,'#4c6960');rr(x-13,y-80,26,9,3,'#526f63');ell(x,y-85,13,14,'#fff1c3');ell(x,y-87,16,17,'#fff5c345')}
+function bench(x,y){ell(x,y+15,49,14,'#5268483b');rr(x-46,y-11,92,17,5,'#bb815b','#835f46',2);rr(x-40,y+8,80,12,4,'#dcab78');rr(x-35,y+18,8,20,2,'#78674b');rr(x+25,y+18,8,20,2,'#78674b')}
+function shopStall(x,y,col='#efb67c',name='花屋'){g.save();g.translate(x,y);ell(2,53,76,20,'#3f6b5244');rr(-64,-20,128,70,8,'#f1e4bd');rr(-55,2,110,34,2,'#f5d7a2');polygon([[-76,-25],[-55,-68],[55,-68],[77,-25]],col,'#fff1e5',4);for(let i=-2;i<=2;i++)polygon([[i*25-14,-27],[i*25-4,-66],[i*25+12,-66],[i*25+26,-27]],i%2?'#fff1d8':'#cd7163');text(name,0,17,20,'#734b43',800);g.restore()}
+function building(b){let x=b.x,y=b.y,w=b.w,h=b.h;g.save();g.translate(x,y);ell(0,h*.26,w*.57,h*.23,'#334c3f4f');
+ if(b===station){rr(-w*.49,-h*.22,w*.98,h*.7,12,'#e8d7ad','#8b957f',6);polygon([[-w*.56,-h*.2],[0,-h*.68],[w*.56,-h*.2]],'#577f83','#f6ebd2',9);polygon([[-w*.49,-h*.21],[0,-h*.6],[w*.49,-h*.21]],'#83a9a9');rr(-61,-h*.18,122,h*.42,10,'#80b2bb','#ede8ce',9);rr(-40,-h*.11,80,h*.31,4,'#f2dbaa');ell(0,-h*.37,30,30,'#fff6df');ell(0,-h*.37,21,21,'#b87d59');line([[0,-h*.37],[0,-h*.50]],'#fff8e8',3);line([[0,-h*.37],[16,-h*.31]],'#fff8e8',3);for(let i of [-1,1])rr(i*105-22,-44,44,62,4,'#a5cecf','#fff2df',6);text('CENTRAL',0,-h*.52,15,'#ffffff',900);}
+ else{rr(-w*.5,-h*.25,w,h*.65,12,'#f6e6c0','#bfa180',6);polygon([[-w*.56,-h*.25],[0,-h*.7],[w*.56,-h*.25]],'#b9655b','#ffeed0',8);polygon([[-w*.49,-h*.25],[0,-h*.60],[w*.49,-h*.25]],'#de8a76');for(let i=-2;i<=2;i++){rr(i*49-19,-h*.18,37,50,3,'#9ec8c2','#fff8df',5)}rr(-31,3,62,h*.38,8,'#8a5d4a','#f5daaf',6);rr(-21,16,42,h*.28,4,'#d4b88d');rr(-w*.53,-h*.22,w*1.06,26,6,'#ee9d83');for(let i=-5;i<=5;i++)rr(i*27-8,-h*.21,15,20,2,i%2?'#fef2dc':'#ba6a5a');text('COFFEE & BOOKS',0,-h*.48,17,'#fff5e0',900);}
+ g.restore();}
+function fountainShape(){let {x,y}=fountain;ell(x,y+28,139,76,'#668a7560');ell(x,y+10,128,68,'#a9bcac');ell(x,y,113,57,'#f4efe0');ell(x,y-6,100,46,'#7bc7d7');ell(x,y-4,76,34,'#b6e6ea');ell(x,y-5,44,23,'#4c9bb8');rr(x-6,y-79,12,79,5,'#b3e4e4');g.beginPath();g.arc(x,y-64,32,Math.PI,0);g.strokeStyle='#d5faff';g.lineWidth=6;g.stroke();ell(x,y-81,14,14,'#d9fcff');for(let a=0;a<8;a++){let t=a*Math.PI/4;ell(x+Math.cos(t)*63,y+Math.sin(t)*27-6,5,5,'#ffffffd0')}}
+function areaCard(x,y,head,sub,col='#fff9ee'){
+ g.save();g.translate(x,y);rr(-170,-50,340,100,22,'#264a43a8');rr(-166,-53,332,92,20,col,'#fff9ef',4);text(head,0,-25,25,'#3b594b',900);text(sub,0,9,14,'#5e7666',650);g.restore();
+}
+function factory(x,y,scale=1){g.save();g.translate(x,y);g.scale(scale,scale);ell(0,75,175,39,'#35554333');rr(-150,-40,300,123,9,'#94b0b5','#edf0d8',7);polygon([[-170,-40],[-90,-90],[-12,-40],[60,-90],[160,-40]],'#c1d8d8','#718c8b',8);for(let a of [-115,-40,45,111])rr(a,-13,31,38,4,'#d1eff2');for(let a of [-116,105]){rr(a,-151,29,119,3,'#bf7461');rr(a,-162,31,15,3,'#f8e6d2')}rr(-30,28,74,55,3,'#536e7a');g.restore()}
+function smallShop(x,y,labelText,color='#c9786f',scale=1){g.save();g.translate(x,y);g.scale(scale,scale);ell(0,46,120,22,'#34593b38');rr(-108,-35,216,85,8,'#f4e5ca','#a58d7c',5);polygon([[-116,-35],[0,-116],[116,-35]],color,'#f4e6d0',6);rr(-85,-10,50,42,3,'#a6d3d8');rr(30,-10,47,42,3,'#a6d3d8');rr(-14,-10,28,59,3,'#9c8265');rr(-95,-55,190,27,7,'#fff8e4');text(labelText,0,-42,19,'#36584e',800);g.restore()}
+function cottage(x,y,s=1){smallShop(x,y,'', '#9bba87',s);g.save();g.translate(x,y);g.scale(s,s);rr(-16,0,32,48,4,'#936e54');g.restore()}
+function field(x,y){g.save();g.translate(x,y);rr(-470,-290,940,580,50,'#dfcf91','#f9f2cc',12);for(let j=0;j<5;j++)for(let i=0;i<7;i++){rr(-412+i*118,-239+j*100,92,70,14,(i+j)%3===0?'#91c472':'#a9ce84','#759d60',3);for(let k=0;k<4;k++)ell(-397+i*118+k*20,-210+j*100,8,13,k%2?'#ecba70':'#83ae58')}g.restore()}
+function lake(x,y,rx=550,ry=340){ell(x,y,rx+38,ry+35,'#d4ca9f');ell(x,y,rx,ry,'#71bec8');ell(x,y-12,rx*.85,ry*.72,'#85d2da');for(let i=0;i<24;i++)ell(x-rx*.75+(i*127)% (rx*1.5),y-ry*.45+(i*63)% (ry*.9),12,3,'#e6f7e781')}
+function sports(x,y){g.save();g.translate(x,y);rr(-520,-280,1040,580,100,'#dfd19c','#ffffff',8);rr(-464,-226,930,470,70,'#a7d597','#f6fae2',8);line([[-380,0],[380,0]],'#f8f8e1',5);ell(0,0,125,125,'#ffffff24');g.strokeStyle='#f8f8e1';g.lineWidth=5;g.beginPath();g.arc(0,0,125,0,TAU);g.stroke();rr(-220,275,440,42,10,'#d2ac8b');g.restore()}
+function zoneGround(){
+ g.fillStyle='#b6d69e';g.fillRect(0,0,world.w,world.h);
+ const grounds=[{x:0,y:0,w:2550,h:2240,c:'#b3c7ba'},{x:2500,y:0,w:2780,h:2150,c:'#e2d7ac'},{x:5250,y:0,w:2550,h:2330,c:'#a7d3b1'},{x:0,y:2220,w:2620,h:2580,c:'#bcd1cd'},{x:2570,y:2960,w:2780,h:1840,c:'#dfc5b8'},{x:5220,y:2350,w:2580,h:2450,c:'#d1dfa9'}];
+ for(let z of grounds)rr(z.x,z.y,z.w,z.h,60,z.c);
+ for(let i=0;i<3000;i++){let x=(i*1009.19)%world.w,y=(i*479.17)%world.h;ell(x,y,2+(i%4),1+(i%3),i%7?'#fff8df75':'#75ad8091')}
+ // gentle lawn transitions, no hard blocked zone borders
+ ell(3900,2460,1380,1040,'#bed79f');ell(3900,2480,1050,760,'#e9dfbb');ell(3900,2470,900,640,'#f1e6cb');
+ // broad river and forest-free waterways outside the central walking area
+ lake(6290,1720,580,310);lake(6490,4180,490,260);
+ field(6470,680);sports(3840,4070);
+ ell(3800,2450,580,365,'#edd7ae');
+ // decorations remain passable
+ for(let i=0;i<100;i++){let x=(i*1733+350)%world.w,y=(i*2237+150)%world.h;if(x>2750&&x<5200&&y>1580&&y<3250)continue;let r=24+i%3*9;ell(x,y+12,r*1.1,r*.37,'#45714c30');ell(x-9,y-14,r,r,'#75b78b');ell(x+12,y-25,r*.75,r*.88,'#96c98d')}
+}
+function sceneOut(){zoneGround();paintRails();
+ // seven zones: independent shapes, no giant artwork backdrop
+ factory(1120,1130,1.65);factory(1730,1470,1.1);factory(760,1680,.8);
+ for(let i=0;i<5;i++)smallShop(3200+i*430,1040+(i%2)*230,['パン屋','カフェ','雑貨','本屋','洋服'][i],['#d08883','#b799bf','#8cafbe','#deb27e','#a1b987'][i],.95);
+ for(let i=0;i<6;i++)cottage(580+(i%3)*600,3450+Math.floor(i/3)*560,1.12);
+ for(let i=0;i<7;i++)cottage(5550+(i%4)*540,3210+Math.floor(i/4)*700,.96);
+ shopStall(3650,3670,'#d4a0c1','イベント');shopStall(4300,3750,'#adcbaa','屋台');
+ areaCard(1180,450,'🏭 工業','工場・工房');areaCard(3910,360,'🛍 商業','ショップ・カフェ');areaCard(6370,480,'🌿 自然・レジャー','釣り・散策');
+ areaCard(1270,3020,'🚉 交通・物流','駅・バス・貨物');areaCard(3990,3460,'🎪 イベント','ステージ・スポーツ');areaCard(6570,2770,'🏡 住宅街','家・共有住居');
+ // central plaza rendered with the familiar PLAYABLE 01 individual objects
+ g.save();g.translate(OFFSET.x,OFFSET.y);
+ const objects=[];for(const t of trees)objects.push({y:t[1],fn:()=>tree(...t)});
+ for(const p of [[990,730],[1620,780],[1020,1040],[1630,1060]])objects.push({y:p[1],fn:()=>flowerBed(...p,1.1)});
+ for(const p of [[1060,565],[1590,565],[1010,1110],[1610,1150]])objects.push({y:p[1],fn:()=>lamp(...p)});
+ for(const p of [[1000,880],[1590,910],[1180,1140],[1450,1140]])objects.push({y:p[1],fn:()=>bench(...p)});
+ objects.push({y:station.y+40,fn:()=>building(station)},{y:cafe.y+40,fn:()=>building(cafe)});
+ objects.push({y:1420,fn:()=>shopStall(1070,1390,'#e9a5b1','花と雑貨')},{y:1450,fn:()=>shopStall(1630,1420,'#abd69d','森のパン')},{y:fountain.y,fn:fountainShape});
+ objects.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());g.restore();
+ for(const tram of trams)paintTram(tram);for(const p of petState)paintPet(p);if(!tramPassenger)avatar(player.x,player.y);
+}
+
+function avatar(x,y){ell(x,y+23,26,8,'#344f3b44');ell(x,y-5,28,30,'#fff9ec');ell(x,y-6,22,22,'#f7cb9b');ell(x-7,y-8,2,3,'#4c4136');ell(x+7,y-8,2,3,'#4c4136');g.beginPath();g.arc(x,y-4,6,.25,Math.PI-.25);g.strokeStyle='#a65b55';g.lineWidth=2;g.stroke();ell(x-19,y-1,4,4,'#f2a0a0');ell(x+19,y-1,4,4,'#f2a0a0');polygon([[x-21,y-17],[x,y-36],[x+19,y-17]],'#865f4b');rr(x-6,y+22,12,9,3,'#668d7c')}
+function screenToWorld(sx,sy){return{x:(sx-vw/2)/zoom+camera.x,y:(sy-vh/2)/zoom+camera.y}}
+function within(x,y,rect,pad=0){return x>rect.x-rect.w/2-pad&&x<rect.x+rect.w/2+pad&&y>rect.y-rect.h*.65-pad&&y<rect.y+rect.h*.4+pad}
+// PLAYABLE 08: water and buildings are solid, and automatic travel uses A* waypoints.
+const waterBodies=[{x:6290,y:1720,rx:580,ry:310},{x:6490,y:4180,rx:490,ry:260}];
+function inWater(x,y,extra=0){return waterBodies.some(p=>((x-p.x)/(p.rx+extra))**2+((y-p.y)/(p.ry+extra))**2<=1)}
+function solid(x,y){return x<56||y<56||x>world.w-56||y>world.h-56||within(x-OFFSET.x,y-OFFSET.y,station,25)||within(x-OFFSET.x,y-OFFSET.y,cafe,25)||Math.hypot(x-OFFSET.x-fountain.x,y-OFFSET.y-fountain.y)<123||inWater(x,y,23)}
+const GRID=80,GRID_W=Math.ceil(world.w/GRID),GRID_H=Math.ceil(world.h/GRID),GRID_COUNT=GRID_W*GRID_H;
+const gridPassable=new Uint8Array(GRID_COUNT);
+for(let gy=0;gy<GRID_H;gy++)for(let gx=0;gx<GRID_W;gx++)gridPassable[gy*GRID_W+gx]=solid((gx+.5)*GRID,(gy+.5)*GRID)?0:1;
+function cellIndex(x,y){let gx=Math.min(GRID_W-1,Math.max(0,Math.floor(x/GRID))),gy=Math.min(GRID_H-1,Math.max(0,Math.floor(y/GRID)));return gy*GRID_W+gx}
+function pointOf(idx){return{x:((idx%GRID_W)+.5)*GRID,y:(Math.floor(idx/GRID_W)+.5)*GRID}}
+function closestOpenCell(x,y){let cell=cellIndex(x,y);if(gridPassable[cell])return cell;let gx=cell%GRID_W,gy=Math.floor(cell/GRID_W);for(let radius=1;radius<Math.max(GRID_W,GRID_H);radius++){let best=-1,bestDist=Infinity;for(let yy=Math.max(0,gy-radius);yy<=Math.min(GRID_H-1,gy+radius);yy++)for(let xx=Math.max(0,gx-radius);xx<=Math.min(GRID_W-1,gx+radius);xx++){if(Math.max(Math.abs(xx-gx),Math.abs(yy-gy))!==radius)continue;let idx=yy*GRID_W+xx;if(!gridPassable[idx])continue;let p=pointOf(idx),d=(x-p.x)**2+(y-p.y)**2;if(d<bestDist){best=idx;bestDist=d}}if(best>=0)return best}return -1}
+function clearWalk(a,b){const d=Math.hypot(b.x-a.x,b.y-a.y);for(let i=1,n=Math.max(1,Math.ceil(d/18));i<=n;i++){const t=i/n;if(solid(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return false}return true}
+// Small binary min-heap: route searches run only when a destination is selected.
+function heapPush(h,item){h.push(item);for(let i=h.length-1;i>0;){let p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}}
+function heapPop(h){const top=h[0],last=h.pop();if(h.length){h[0]=last;for(let i=0;;){let l=2*i+1,r=l+1,k=i;if(l<h.length&&h[l][0]<h[k][0])k=l;if(r<h.length&&h[r][0]<h[k][0])k=r;if(k===i)break;[h[k],h[i]]=[h[i],h[k]];i=k}}return top}
+function findPath(a,b){if(clearWalk(a,b))return[b];const start=closestOpenCell(a.x,a.y),goal=closestOpenCell(b.x,b.y);if(start<0||goal<0)return null;
+ const score=new Float64Array(GRID_COUNT).fill(Infinity),prev=new Int32Array(GRID_COUNT).fill(-1),closed=new Uint8Array(GRID_COUNT),heap=[];
+ const gx=goal%GRID_W,gy=Math.floor(goal/GRID_W);
+ function heuristic(idx){let dx=Math.abs(idx%GRID_W-gx),dy=Math.abs(Math.floor(idx/GRID_W)-gy);return Math.max(dx,dy)+.41421356*Math.min(dx,dy)}
+ score[start]=0;heapPush(heap,[heuristic(start),start]);const dirs=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[1,-1,Math.SQRT2],[1,1,Math.SQRT2]];
+ while(heap.length){let [,at]=heapPop(heap);if(closed[at])continue;if(at===goal)break;closed[at]=1;let x=at%GRID_W,y=Math.floor(at/GRID_W);
+ for(let [dx,dy,cost] of dirs){let xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=GRID_W||yy>=GRID_H)continue;let next=yy*GRID_W+xx;if(!gridPassable[next]||closed[next])continue;
+ if(dx&&dy&&(!gridPassable[y*GRID_W+xx]||!gridPassable[yy*GRID_W+x]))continue;
+ const tentative=score[at]+cost;if(tentative>=score[next])continue;score[next]=tentative;prev[next]=at;heapPush(heap,[tentative+heuristic(next),next])}}
+ if(!Number.isFinite(score[goal]))return null;
+ const raw=[];for(let cur=goal;cur!==-1;cur=prev[cur]){raw.push(pointOf(cur));if(cur===start)break}raw.reverse();
+ // Smooth using the exact collision function, so no diagonal cuts across pond corners.
+ const all=[a,...raw];if(clearWalk(all.at(-1),b))all.push(b);
+ const smooth=[];for(let i=0;i<all.length-1;){let j=all.length-1;while(j>i+1&&!clearWalk(all[i],all[j]))j--;smooth.push(all[j]);i=j}return smooth;
+}
+function setRoute(x,y,showNotice=false){if(scene!=='outdoor')return false;
+ const request={x:Math.max(55,Math.min(world.w-55,x)),y:Math.max(55,Math.min(world.h-55,y))};let destination=request;
+ const blocked=solid(request.x,request.y);if(blocked){let cell=closestOpenCell(request.x,request.y);if(cell<0){toast('安全に歩ける場所が見つかりません。');return false}destination=pointOf(cell)}
+ const path=findPath(player,destination);if(!path||!path.length){routeTarget=null;routePath=[];toast('通行できるルートが見つかりません。');return false}
+ routeTarget=destination;routePath=path;
+ if(blocked)toast(inWater(request.x,request.y,23)?'池には入れません。近くの岸辺へ向かいます。':'建物の中には入れません。近くの歩ける場所へ向かいます。');
+ else if(showNotice)toast('障害物を避けて目的地へ向かいます。');return true
+}
+function move(dt){let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+pad.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+pad.y;
+ if(dx||dy){routeTarget=null;routePath=[]}
+ else if(routeTarget&&routePath.length){let next=routePath[0];dx=next.x-player.x;dy=next.y-player.y;
+  if(Math.hypot(dx,dy)<Math.max(8,pedestrianSpeed*dt+2)){player.x=next.x;player.y=next.y;routePath.shift();if(!routePath.length){routeTarget=null;return}next=routePath[0];dx=next.x-player.x;dy=next.y-player.y}}
+ else if(routeTarget){routeTarget=null;routePath=[]}
+ let n=Math.hypot(dx,dy);if(n){let speed=Math.min(pedestrianSpeed*dt,n),x=player.x+dx/n*speed,y=player.y+dy/n*speed;
+ if(!solid(x,y)){player.x=x;player.y=y}
+ else if(!solid(x,player.y)){player.x=x}
+ else if(!solid(player.x,y)){player.y=y}
+ else if(routeTarget){routeTarget=null;routePath=[];toast('通路が見つからず停止しました。別の場所を指定してください。')}}}
+function nearestAction(){if(scene!=='outdoor')return null;
+ if(tramPassenger&&boardedTram){const t=boardedTram;if(t.wait>0)return{text:'🚋 '+stations[t.stop].name+'で降りる',fn:()=>{tramPassenger=false;boardedTram=null;player.x=t.x+30;player.y=t.y+90;toast('ご利用ありがとうございました。またのご乗車をお待ちしています。')}};return null}
+ for(const t of trams){const d=Math.hypot(player.x-t.x,player.y-t.y);if(t.wait>0&&d<145)return{text:'🚋 '+(t.dir===1?'順回り':'逆回り')+'に乗る',fn:()=>{tramPassenger=true;boardedTram=t;routeTarget=null;routePath=[];toast('🚋 ご乗車ありがとうございます。次の停留所までおくつろぎください。')}}}
+ const pet=petNear(player.x,player.y,118);if(pet)return{text:'🐾 '+pet.name+'をなでる',fn:()=>petInteract(pet)};if(Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<125)return{text:'☕ カフェに入る',fn:()=>enterCafe()};if(Math.hypot(player.x-(station.door.x+OFFSET.x),player.y-(station.door.y+OFFSET.y))<120)return{text:'🏛️ 駅舎を眺める',fn:()=>toast('レトロな中央駅です。駅前から電車に乗れます。')};return null}
+function updateAction(){near=nearestAction();$('action').classList.toggle('visible',!!near);if(near)$('action').textContent=near.text}
+let toastTimer;function toast(msg,celebrate=false){const n=$('notice');n.classList.remove('pet-celebrate');n.textContent=msg;n.style.display='block';if(celebrate){void n.offsetWidth;n.classList.add('pet-celebrate')}clearTimeout(toastTimer);toastTimer=setTimeout(()=>{n.style.display='none';n.classList.remove('pet-celebrate')},celebrate?2500:3400)}
+function enterCafe(){scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
+function exitCafe(){scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y-185;$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
+const roomW=1100,roomH=840;function room(){g.fillStyle='#d7c6ad';g.fillRect(0,0,roomW,roomH);for(let i=0;i<roomW;i+=90)for(let j=0;j<roomH;j+=74){g.fillStyle=(i/90+j/74)%2?'#eedbbc':'#e7d1af';g.fillRect(i+3,j+3,85,68)}
+rr(45,55,roomW-90,roomH-115,18,'#f9eddb','#ba9e75',13);for(let y=85;y<roomH-85;y+=70){line([[75,y],[roomW-75,y]],'#e3cfb2',2)}
+rr(68,85,125,250,12,'#d19b6c','#926d50',6);rr(83,105,95,220,4,'#775641');for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(92+i*13,117+j*68,9,51,2,['#bf694d','#e4b665','#7c9890'][j]);
+rr(890,83,145,250,12,'#c89a6f','#966747',5);rr(907,100,111,213,5,'#b2d7d1');text('CAFE',960,160,26,'#47675a',900);rr(400,110,310,110,12,'#9b7453','#f6e3b6',9);rr(445,130,210,62,6,'#f2d69d');text('☕ COFFEE & BOOKS',550,165,21,'#735440',800);
+rr(440,735,215,80,10,'#b3c6a9');rr(475,745,145,65,10,'#e0e7d3');text('出入口',547,780,18,'#456453',700);
+for(const f of furniture)paintFurniture(f);avatar(540,620);
+if(edit){g.strokeStyle='#5ca788';g.lineWidth=4;g.setLineDash([14,7]);g.strokeRect(80,82,940,640);g.setLineDash([]);text('家具をドラッグして配置変更 · 保存は自動',550,45,22,'#386a56')}
+}
+function paintFurniture(f){let {x,y}=f;ell(x,y+25,65,22,'#56422b30');if(f.type==='table'){rr(x-56,y-25,112,55,27,'#b18c6b','#6a6f59',6);ell(x,y-12,18,8,'#f7f0da');text('☕',x,y-14,26)}else if(f.type==='sofa'){rr(x-90,y-48,180,88,18,'#789c92','#f7e6d0',9);rr(x-85,y-48,170,31,13,'#a9c9b4');rr(x-73,y-8,70,27,6,'#eac39f');rr(x+4,y-8,70,27,6,'#eac39f')}else{rr(x-17,y-10,34,40,5,'#bf8061');ell(x,y-42,43,45,'#77b484');ell(x+10,y-65,26,28,'#99cc8b')}}
+function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(const tram of trams)advanceTram(tram,dt);petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y-185-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();updateAction();requestAnimationFrame(frame)}
+function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
+$('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
+$('owner').onclick=()=>{ownerPreview=!ownerPreview;try{localStorage.setItem('village_playable02_owner_preview',ownerPreview?'yes':'no')}catch{};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';if(scene==='interior'){$('edit').style.display=ownerPreview?'':'none';edit=false}toast(ownerPreview?'オーナー権限の画面デモを有効にしました。':'見学者モードに戻しました。')};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';
+$('pets').onclick=showPetBook;
+$('cafe').onclick=()=>{if(scene==='interior'){toast('カフェの店内にいます。');return}setRoute(cafe.door.x+OFFSET.x,cafe.door.y+OFFSET.y+86);toast('☕ カフェへ向かいます。')};
+$('tram').onclick=()=>modal('🚋 ちいさな環状電車','順回り1両・逆回り1両が、7駅すべてに停車します。',body=>{let p=document.createElement('p');p.textContent='順回り： '+stopOrder.map(i=>stations[i].name).join(' → ')+' → …　／　逆回り： '+[...stopOrder].reverse().map(i=>stations[i].name).join(' → ')+' → …';body.append(p);let b=document.createElement('button');b.textContent='セントラル停留所へ歩く';b.style.cssText='background:#d5ebd5;padding:12px;border-radius:10px;color:#315c4b;font-weight:bold';b.onclick=()=>{close();if(scene==='interior')exitCafe();setRoute(stations[6].x,stations[6].y+65)};body.append(b)});
+$('map').onclick=()=>modal('🗺️ 全体MAP・7エリア','行きたいエリアを選ぶと、徒歩で移動します。車内でも確認できます。',body=>{let d=document.createElement('div');d.className='place-grid';for(let [name,desc,x,y] of [['🏭 工業','工場・工房',1120,1450],['🛍 商業','店・カフェ',3900,1100],['🌿 自然レジャー','池と緑',6290,1900],['🚉 交通物流','ターミナル',1250,3500],['🎪 イベント','ステージ・スポーツ',3900,3980],['🏡 住宅街','住まい',6420,3540],['🌼 セントラル','駅・噴水・カフェ',3900,2620]]){let b=document.createElement('button');b.innerHTML=`${name}<span>${desc}</span>`;b.onclick=()=>{close();if(scene==='interior')exitCafe();if(tramPassenger){toast('電車に乗車中です。停留所で降りてください。');return}setRoute(x,y)};d.append(b)}body.append(d)});
+
+
+// PLAYABLE 10: Shared notice API (polling). Read/interest preferences remain private to this browser.
+const BOARD_READ_KEY='online_village07_read';
+const BOARD_INTEREST_KEY='online_village07_interest';
+const BOARD_TOKEN_KEY='online_village10_token';
+const BOARD_AUTHOR_KEY='online_village10_author';
+const BOARD_API='/api/village/notices';
+const boardAreas=[
+ {id:'central',label:'🌼 セントラル',x:3900,y:2620},
+ {id:'industry',label:'🏭 工業',x:1120,y:1450},
+ {id:'commerce',label:'🛍 商業',x:3900,y:1100},
+ {id:'nature',label:'🌿 自然レジャー',x:6290,y:1900},
+ {id:'transport',label:'🚉 交通物流',x:1250,y:3500},
+ {id:'event',label:'🎪 イベント',x:3900,y:3980},
+ {id:'homes',label:'🏡 住宅街',x:6420,y:3540}
+];
+const examples=[
+ {id:'demo1',title:'週末の小さなお絵描き展示会',body:'作品を持ち寄って、街の広場で展示しましょう。見学だけでも歓迎です。',category:'イベント',area:'event',scope:'オンライン',author:'まちの案内係'},
+ {id:'demo2',title:'動画編集を教えてくれる人を探しています',body:'スマホで撮影した動画を無料ソフトで編集したいです。初心者にも分かる方法を教えてください。',category:'教えて・教えます',area:'commerce',scope:'オンライン',author:'まちの住民'},
+ {id:'demo3',title:'港の展望スポット、おすすめは？',body:'夕方の海を眺めるのが好きです。お気に入りのスポットや思い出を教えてください。',category:'情報交換',area:'nature',scope:'両方',author:'旅好きの住民'},
+ {id:'demo4',title:'地域のお知らせをまとめる場所を考えています',body:'市政だよりなどの公開情報を、わかりやすく紹介できる仕組みを検討中です。※これは公式の行政発信ではありません。',category:'地域情報',area:'central',scope:'オンライン',author:'運営デモ'}
+];
+function safeLoad(k,fallback){try{const a=JSON.parse(localStorage.getItem(k));return a??fallback}catch{return fallback}}
+let boardRead=safeLoad(BOARD_READ_KEY,{});if(!boardRead||typeof boardRead!=='object'||Array.isArray(boardRead))boardRead={};
+let boardInterest=safeLoad(BOARD_INTEREST_KEY,{});if(!boardInterest||typeof boardInterest!=='object'||Array.isArray(boardInterest))boardInterest={};
+let boardToken='';try{boardToken=localStorage.getItem(BOARD_TOKEN_KEY)||'';if(!/^[a-f0-9]{32}$/.test(boardToken)){boardToken=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem(BOARD_TOKEN_KEY,boardToken)}}catch{}
+let boardAuthor='';try{boardAuthor=localStorage.getItem(BOARD_AUTHOR_KEY)||''}catch{}
+let boardPosts=[];let boardOnline=false;let boardError='接続確認中';let boardTab='all';let boardFirstLoaded=false;
+const postOwnedKey='online_village10_owned';let boardOwned=safeLoad(postOwnedKey,[]);if(!Array.isArray(boardOwned))boardOwned=[];
+function saveBoard(){try{localStorage.setItem(BOARD_READ_KEY,JSON.stringify(boardRead));localStorage.setItem(BOARD_INTEREST_KEY,JSON.stringify(boardInterest));localStorage.setItem(postOwnedKey,JSON.stringify(boardOwned))}catch{toast('端末への保存ができませんでした。')}}
+function allPosts(){return [...boardPosts,...examples]}
+function updateUnread(){const n=allPosts().filter(p=>!boardRead[p.id]).length;const badge=$('unread');badge.hidden=n===0;badge.textContent=n>99?'99+':String(n);$('board').setAttribute('aria-label',`掲示板、未確認${n}件`)}
+function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function actionButton(label,fn,primary=false){const b=node('button',primary?'primary':'',label);b.type='button';b.onclick=fn;return b}
+function areaById(id){return boardAreas.find(a=>a.id===id)||boardAreas[0]}
+function goToPostArea(p){close();if(scene==='interior')exitCafe();if(tramPassenger){toast('電車を降りてから移動してください。');return}const a=areaById(p.area);setRoute(a.x,a.y);toast(a.label+'へ徒歩で移動します。')}
+async function refreshBoard(repaint=false){
+ try{const r=await fetch(BOARD_API,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.posts))throw Error('不正な応答');
+   const old=boardPosts.length;boardPosts=j.posts.filter(p=>p&&typeof p.id==='string');boardOnline=true;boardError='';boardFirstLoaded=true;updateUnread();
+   if(repaint&&$('modal').classList.contains('open')&&boardTab!=='compose')showBoard(boardTab);
+   else if(old&&boardPosts.length>old)toast('📣 新しい投稿が届きました。');
+ }catch(e){boardOnline=false;boardError='共有掲示板に接続できません。サーバー側の設定を確認してください。';updateUnread()}
+ $('status').textContent=boardOnline?'掲示板オンライン接続中｜未確認・興味ありはこの端末内に保存':'掲示板は未接続｜オンライン投稿はできません';
+}
+function showBoard(tab='all'){boardTab=tab;const n=allPosts().filter(p=>!boardRead[p.id]).length;
+ modal('📣 まちの掲示板',`住民の情報を届ける場所。未確認 ${n}件。既読と興味ありはこの端末だけに保存されます。`,root=>{
+  root.append(node('div','board-stat',boardOnline?'🟢 共有掲示板に接続中。他の端末の投稿も表示されます。':'🔴 '+boardError));
+  const sync=actionButton('↻ 新着を確認',async()=>{await refreshBoard();showBoard(boardTab)});root.append(sync);
+  const tabs=node('div','post-tabs');for(const [id,label] of [['all','すべて'],['unread','未確認'],['interested','興味あり'],['compose','＋ 投稿する']]){
+   const b=actionButton(label,()=>showBoard(id));if(id===boardTab)b.className='selected';tabs.append(b)
+  }root.append(tabs);
+  if(boardTab==='compose'){showCompose(root);return}
+  let posts=allPosts();if(boardTab==='unread')posts=posts.filter(p=>!boardRead[p.id]);if(boardTab==='interested')posts=posts.filter(p=>boardInterest[p.id]);
+  if(posts.length===0){root.append(node('p','board-stat','該当するお知らせはありません。'));return}
+  for(const p of posts){const isConfirmed=!!boardRead[p.id];const card=node('article','post-card '+(isConfirmed?'post-confirmed':'post-unread'));
+   const area=areaById(p.area);const kick=node('div','post-kicker');kick.append(node('span','post-chip',p.category),node('span','',area.label),node('span','',p.scope||'オンライン'),node('span','post-state '+(isConfirmed?'checked':'unchecked'),isConfirmed?'✓ 確認済み':'● 未確認'));card.append(kick);
+   card.append(node('h3','',p.title));card.append(node('p','',p.body));card.append(node('div','board-help','投稿者：'+(p.author||'住民')+(p.created_at?' ・ '+new Date(p.created_at).toLocaleDateString('ja-JP'):'')));
+   const buttons=node('div','post-actions');
+   if(isConfirmed){buttons.append(node('span','confirm-done','✓ 確認しました'))}
+   else {const confirmBtn=actionButton('🔔 内容を確認する',()=>{boardRead[p.id]=true;saveBoard();updateUnread();showBoard(boardTab);toast('✓ お知らせを確認しました。');});confirmBtn.classList.add('confirm-action');buttons.append(confirmBtn)}
+   buttons.append(actionButton(boardInterest[p.id]?'★ 興味あり':'☆ 興味あり',()=>{boardInterest[p.id]=!boardInterest[p.id];saveBoard();showBoard(boardTab)}));
+   buttons.append(actionButton('📍 この場所へ行く',()=>goToPostArea(p),true));
+   if(boardOwned.includes(p.id)){buttons.append(actionButton('削除',async()=>{if(!confirm('この投稿を削除しますか？'))return;
+      try{const res=await fetch(BOARD_API+'/'+encodeURIComponent(p.id),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:boardToken})});if(!res.ok)throw Error(await res.text());boardOwned=boardOwned.filter(id=>id!==p.id);saveBoard();await refreshBoard();showBoard(boardTab);toast('投稿を削除しました。')}catch(e){toast('削除できませんでした。')}}))}
+   card.append(buttons);root.append(card)
+  }
+ })
+}
+function showCompose(root){const form=node('form','');const f=(label,ctrl)=>{const w=node('label','board-field',label);w.append(ctrl);form.append(w);return ctrl};
+ const author=f('表示名（最大20文字）',node('input',''));author.maxLength=20;author.required=true;author.value=boardAuthor||'住民';
+ const title=f('タイトル（最大60文字）',node('input',''));title.maxLength=60;title.required=true;title.placeholder='例：おすすめの本を教えてください';
+ const body=f('本文（最大500文字）',node('textarea',''));body.maxLength=500;body.required=true;body.placeholder='何を伝えたいですか？';
+ function selection(label,items){const s=node('select','');for(const [value,txt] of items){const o=node('option','',txt);o.value=value;s.append(o)}f(label,s);return s}
+ const category=selection('種類',['情報交換','イベント','教えて・教えます','募集','地域情報','作品紹介'].map(v=>[v,v]));
+ const area=selection('関連エリア',boardAreas.map(a=>[a.id,a.label]));
+ const scope=selection('開催・参加の形式',[['オンライン','オンライン完結'],['現地','現地開催'],['両方','オンライン・現地の両方']]);
+ form.append(node('p','board-help','投稿は他の利用者に公開されます。個人情報や連絡先は書かないでください。サーバー再起動で投稿が消える場合があります。'));
+ const submit=node('button','board-submit','📣 共有掲示板に投稿する');submit.type='submit';submit.disabled=!boardOnline;
+ if(!boardOnline)form.append(node('div','board-stat','共有サーバーに接続できるまで投稿できません。'));
+ form.append(submit);
+ form.onsubmit=async e=>{e.preventDefault();if(!boardOnline)return;const t=title.value.trim(),b=body.value.trim(),n=author.value.trim();if(!t||!b||!n)return;
+   submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken})});
+     if(!res.ok)throw Error(await res.text());const j=await res.json();boardOwned.push(j.post.id);boardRead[j.post.id]=true;boardAuthor=n;try{localStorage.setItem(BOARD_AUTHOR_KEY,n)}catch{}saveBoard();await refreshBoard();showBoard('all');toast('📣 投稿がほかの端末にも公開されました。');
+   }catch(err){submit.disabled=false;submit.textContent='📣 共有掲示板に投稿する';toast('投稿できませんでした。接続状態を確認してください。');}
+ };root.append(form)
+}
+$('board').onclick=async()=>{await refreshBoard();showBoard('all')};updateUnread();refreshBoard();setInterval(()=>refreshBoard(false),15000);
+
+$('help').onclick=()=>modal('遊び方','これは本番サイトの上書きではなく、ゲーム構造を検証する独立した第一歩。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・池を迂回して歩く。WASD・矢印キーでも移動できる。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
+let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
+let v= Math.hypot(p.x-(cafe.door.x+OFFSET.x),p.y-(cafe.door.y+OFFSET.y));if(v<55&&Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<155){enterCafe();return}
+let animal=petNear(p.x,p.y,67);if(animal){petInteract(animal);return}setRoute(p.x,p.y);});
+cv.addEventListener('pointermove',e=>{if(!dragFurniture)return;let p=screenToWorld(e.clientX,e.clientY);dragFurniture.x=Math.min(990,Math.max(115,p.x));dragFurniture.y=Math.min(685,Math.max(290,p.y))});
+function release(){if(dragFurniture){try{localStorage.setItem('village_playable01_furniture',JSON.stringify(furniture))}catch{}dragFurniture=null;toast('家具の位置を保存しました。')}}cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+addEventListener('keydown',e=>{if($('modal').classList.contains('open')){if(e.key==='Escape')close();return}let k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault()}if(k==='e'&&near){near.fn();e.preventDefault()}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+const padEl=$('pad'),knob=$('pad-knob');function setPad(e){let r=padEl.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,n=Math.max(1,Math.hypot(dx,dy)),s=Math.min(1,n/36);pad.x=dx/n*s;pad.y=dy/n*s;knob.style.transform=`translate(${pad.x*28}px,${pad.y*28}px)`}
+padEl.addEventListener('pointerdown',e=>{pad.active=true;padEl.setPointerCapture(e.pointerId);setPad(e)});padEl.addEventListener('pointermove',e=>{if(pad.active)setPad(e)});for(const evt of ['pointerup','pointercancel'])padEl.addEventListener(evt,()=>{pad.active=false;pad.x=pad.y=0;knob.style.transform='' });
+for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);toast('ようこそ。📣 掲示板に届いたお知らせを確認できます。')
+})();
+</script></body></html>
