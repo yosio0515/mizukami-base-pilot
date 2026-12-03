@@ -25,22 +25,37 @@ ROOM_RE = re.compile(r'^[a-zA-Z0-9_-]{1,32}$')
 # v2.2: coordinates are normalized across the 7800x4800 wide-world canvas.
 WORLD_W, WORLD_H = 7800.0, 4800.0
 # Seven-zone, road-free map and synchronized vintage tram.
-HUBS=((3400,2110,155,145,125),(1330,1080,155,145,125),(4400,2110,155,145,125),(3900,3860,325,155,165),(3920,1130,155,145,125))
-TRAM_STOPS=((1050,1450),(3850,690),(6720,1450),(6720,3470),(4150,4150),(3900,2840),(1080,3510))
+HUBS=((3530,2560,155,145,125),(2870,1240,155,145,125),(4330,2560,155,145,125),(5120,1900,325,155,165),(3350,1650,155,145,125))
+# Matching Catmull-Rom route in public/app.js; stops mapped to illustrated landmarks.
+STATION_PIXELS=((409,332),(620,351),(1007,359),(1115,556),(882,632),(685,646),(244,507))
+TRAM_STOPS=tuple((px/1448*WORLD_W,py/1086*WORLD_H) for px,py in STATION_PIXELS)
 TRAM_SPEED=180.0
 TRAM_DWELL=12.0
 
+def curve_position(i,f):
+    n=len(TRAM_STOPS)
+    p0,p1,p2,p3=(TRAM_STOPS[(i+j)%n] for j in (-1,0,1,2))
+    def q(k):
+        a,b,c,d=p0[k],p1[k],p2[k],p3[k]
+        return .5*((2*b)+(-a+c)*f+(2*a-5*b+4*c-d)*f*f+(-a+3*b-3*c+d)*f*f*f)
+    return (q(0),q(1))
+
+TRAM_LEGS=[]
+for i in range(len(TRAM_STOPS)):
+    length=0.0;last=curve_position(i,0)
+    for k in range(1,49):
+        p=curve_position(i,k/48)
+        length+=math.hypot(p[0]-last[0],p[1]-last[1]);last=p
+    TRAM_LEGS.append(length/TRAM_SPEED)
+TRAM_CYCLE=sum(TRAM_LEGS)+len(TRAM_LEGS)*TRAM_DWELL
+
 def tram_state():
-    legs=[math.hypot(TRAM_STOPS[(i+1)%len(TRAM_STOPS)][0]-p[0],TRAM_STOPS[(i+1)%len(TRAM_STOPS)][1]-p[1])/TRAM_SPEED for i,p in enumerate(TRAM_STOPS)]
-    cycle=sum(legs)+len(legs)*TRAM_DWELL
-    t=time.time()%cycle
+    t=time.time()%TRAM_CYCLE
     for i,a in enumerate(TRAM_STOPS):
         if t<TRAM_DWELL:return a,i
         t-=TRAM_DWELL
-        if t<legs[i]:
-            b=TRAM_STOPS[(i+1)%len(TRAM_STOPS)];f=t/legs[i]
-            return (a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f),-1
-        t-=legs[i]
+        if t<TRAM_LEGS[i]:return curve_position(i,t/TRAM_LEGS[i]),-1
+        t-=TRAM_LEGS[i]
     return TRAM_STOPS[0],0
 
 def road_at(x,y):return False
@@ -57,7 +72,7 @@ def blocked(x,y,scene='outdoor'):
 
 def can_build(x,y,homes,owner_id,room=None):
     xx,yy=x*WORLD_W,y*WORLD_H
-    if blocked(x,y) or math.hypot(xx-3900,yy-2420)<780:return False
+    if blocked(x,y) or math.hypot(xx-3900,yy-2420)<570:return False
     if any(hx-half-235<xx<hx+half+235 and hy-top-235<yy<hy+bottom+235 for hx,hy,half,top,bottom in HUBS):return False
     if any(math.hypot((x-h['x'])*WORLD_W,(y-h['y'])*WORLD_H)<170 for hid,h in homes.items() if hid!=owner_id):return False
     if room and any(math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H)<70 for p in room.values() if p.get('scene','outdoor')=='outdoor'):return False
@@ -137,11 +152,11 @@ async def ws_handler(request):
                 if target not in ('outdoor','cafe') or room[player_id].get('riding'):continue
                 p=room[player_id]
                 if target=='cafe':
-                    if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-3920,p['y']*WORLD_H-1300)>320:continue
+                    if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-3350,p['y']*WORLD_H-1810)>320:continue
                     p['x'],p['y']=3900/WORLD_W,2550/WORLD_H
                 else:
                     if p['scene']!='cafe':continue
-                    p['x'],p['y']=3920/WORLD_W,1370/WORLD_H
+                    p['x'],p['y']=3350/WORLD_W,1850/WORLD_H
                 p['scene']=target
                 await send_all({'type':'scene','id':player_id,'scene':target,'x':p['x'],'y':p['y'],'riding':False})
             elif kind == 'tram':
