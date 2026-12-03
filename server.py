@@ -24,61 +24,51 @@ ROOM_RE = re.compile(r'^[a-zA-Z0-9_-]{1,32}$')
 
 # v2.2: coordinates are normalized across the 7800x4800 wide-world canvas.
 WORLD_W, WORLD_H = 7800.0, 4800.0
-HUBS = ((1550,1950,155,145,125),(3960,2310,155,145,125),(6390,1900,155,145,125),(4300,1030,325,155,165))
-BRIDGES = (1540,2660,3650)
-GRAVEL = (
- ((1550,2075),(1600,2390),(1850,2650),(2500,2700),(3200,2670),(3940,2700),(4620,2700),(5450,2630),(6390,2060)),
- ((3900,2710),(3890,2100),(4140,1650),(4300,1230)),
- ((1500,1950),(1770,1800),(2070,1630),(2400,1540),(3000,1630),(3500,1740),(4110,1760),(4630,1810),(5280,1670),(5920,1770),(6350,1890)),
- ((450,3460),(1400,3510),(2550,3530),(4000,3450),(5600,3490),(7000,3530)),
- ((1800,3530),(1900,3000),(1800,2730)),
- ((6200,3500),(6140,2900),(6380,2190)),
- ((4200,3510),(4360,2880)),
-)
+# Seven-zone, road-free map and synchronized vintage tram.
+HUBS=((3400,2110,155,145,125),(1330,1080,155,145,125),(4400,2110,155,145,125),(3900,3860,325,155,165),(3920,1130,155,145,125))
+TRAM_STOPS=((1050,1450),(3850,690),(6720,1450),(6720,3470),(4150,4150),(3900,2840),(1080,3510))
+TRAM_SPEED=180.0
+TRAM_DWELL=12.0
 
-def road_at(x,y): return abs(y-(2850+55*math.sin(x*.0009))) < 58
+def tram_state():
+    legs=[math.hypot(TRAM_STOPS[(i+1)%len(TRAM_STOPS)][0]-p[0],TRAM_STOPS[(i+1)%len(TRAM_STOPS)][1]-p[1])/TRAM_SPEED for i,p in enumerate(TRAM_STOPS)]
+    cycle=sum(legs)+len(legs)*TRAM_DWELL
+    t=time.time()%cycle
+    for i,a in enumerate(TRAM_STOPS):
+        if t<TRAM_DWELL:return a,i
+        t-=TRAM_DWELL
+        if t<legs[i]:
+            b=TRAM_STOPS[(i+1)%len(TRAM_STOPS)];f=t/legs[i]
+            return (a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f),-1
+        t-=legs[i]
+    return TRAM_STOPS[0],0
 
-def gravel_at(x,y):
-    for line in GRAVEL:
-        for (ax,ay),(bx,by) in zip(line,line[1:]):
-            vx,vy=bx-ax,by-ay
-            t=max(0,min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy or 1)))
-            if math.hypot(x-(ax+vx*t),y-(ay+vy*t))<33:
-                return True
-    return False
+def road_at(x,y):return False
 
-def blocked(x,y):
+def gravel_at(x,y):return False
+
+def blocked(x,y,scene='outdoor'):
     xx,yy=x*WORLD_W,y*WORLD_H
-    if xx<35 or xx>WORLD_W-35 or yy<40 or yy>WORLD_H-40:
-        return True
-    if yy<470+42*math.sin(xx*.0013)+37*math.cos(xx*.0036):return True
-    if yy>4200+150*math.sin(xx*.0014)+95*math.sin(xx*.004):return True
-    on_bridge=any(abs(yy-v)<70 for v in BRIDGES)
-    if not on_bridge and any(abs(xx-((2520 if i==0 else 5540)+125*math.sin(yy*.002+i*1.7)+42*math.sin(yy*.006+i)))<52 for i in (0,1)):
-        return True
+    if scene=='cafe':return xx<3540 or xx>4260 or yy<2060 or yy>2770
+    if xx<35 or xx>WORLD_W-35 or yy<40 or yy>WORLD_H-40:return True
     for hx,hy,half,top,bottom in HUBS:
-        if hx-half-25<xx<hx+half+25 and hy-top-25<yy<hy+bottom+25:
-            return True
+        if hx-half-25<xx<hx+half+25 and hy-top-25<yy<hy+bottom+25:return True
     return False
 
 def can_build(x,y,homes,owner_id,room=None):
     xx,yy=x*WORLD_W,y*WORLD_H
-    if blocked(x,y) or yy<650 or road_at(xx,yy) or gravel_at(xx,yy):
-        return False
-    if any(hx-half-235<xx<hx+half+235 and hy-top-235<yy<hy+bottom+235 for hx,hy,half,top,bottom in HUBS):
-        return False
-    if any(math.hypot((x-h['x'])*WORLD_W,(y-h['y'])*WORLD_H)<170 for hid,h in homes.items() if hid!=owner_id):
-        return False
-    if room and any(math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H)<70 for p in room.values()):
-        return False
+    if blocked(x,y) or math.hypot(xx-3900,yy-2420)<780:return False
+    if any(hx-half-235<xx<hx+half+235 and hy-top-235<yy<hy+bottom+235 for hx,hy,half,top,bottom in HUBS):return False
+    if any(math.hypot((x-h['x'])*WORLD_W,(y-h['y'])*WORLD_H)<170 for hid,h in homes.items() if hid!=owner_id):return False
+    if room and any(math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H)<70 for p in room.values() if p.get('scene','outdoor')=='outdoor'):return False
     return True
 
-def segment_passable(x1,y1,x2,y2,homes=None):
+def segment_passable(x1,y1,x2,y2,homes=None,scene="outdoor"):
     d=math.hypot((x2-x1)*WORLD_W,(y2-y1)*WORLD_H)
     count=max(2,math.ceil(d/16))
     for i in range(1,count+1):
         t=i/count;x=x1+(x2-x1)*t;y=y1+(y2-y1)*t
-        if blocked(x,y) or (homes and any(math.hypot((x-h['x'])*WORLD_W,(y-h['y'])*WORLD_H)<75 for h in homes.values())):
+        if blocked(x,y,scene) or (scene=='outdoor' and homes and any(math.hypot((x-h['x'])*WORLD_W,(y-h['y'])*WORLD_H)<75 for h in homes.values())):
             return False
     return True
 
@@ -107,10 +97,10 @@ async def ws_handler(request):
     slot = len(room)
     # Start everyone on the shared crossroads near Mizukami Paint.
     spawn_x = (3790 + (slot%5)*42)/WORLD_W
-    spawn_y = (2720 + (slot//5)*50)/WORLD_H
+    spawn_y = (2540 + (slot//5)*50)/WORLD_H
     if blocked(spawn_x,spawn_y):
         spawn_x,spawn_y = 3900/WORLD_W,2720/WORLD_H
-    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None}
+    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False}
 
     async def send_all(data):
         packet = json.dumps(data, ensure_ascii=False)
@@ -122,8 +112,8 @@ async def ws_handler(request):
                     pass
 
     try:
-        await ws.send_json({'type': 'welcome', 'id': player_id, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar']} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}})
-        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None})
+        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding']} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}})
+        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False})
         last_movement = 0
         last_chat = 0
         last_fish = 0
@@ -142,7 +132,30 @@ async def ws_handler(request):
                 continue
             kind = data.get('type')
             now = time.monotonic()
-            if kind == 'move' and now - last_movement >= .025:
+            if kind == 'scene':
+                target = data.get('scene')
+                if target not in ('outdoor','cafe') or room[player_id].get('riding'):continue
+                p=room[player_id]
+                if target=='cafe':
+                    if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-3920,p['y']*WORLD_H-1300)>320:continue
+                    p['x'],p['y']=3900/WORLD_W,2550/WORLD_H
+                else:
+                    if p['scene']!='cafe':continue
+                    p['x'],p['y']=3920/WORLD_W,1370/WORLD_H
+                p['scene']=target
+                await send_all({'type':'scene','id':player_id,'scene':target,'x':p['x'],'y':p['y'],'riding':False})
+            elif kind == 'tram':
+                action=data.get('action');p=room[player_id]
+                pos,stop=tram_state()
+                if p['scene']!='outdoor' or stop<0:continue
+                if action=='board' and not p['riding'] and math.hypot(p['x']*WORLD_W-pos[0],p['y']*WORLD_H-pos[1])<220:
+                    p['riding']=True
+                    await send_all({'type':'tram','id':player_id,'riding':True,'x':p['x'],'y':p['y']})
+                elif action=='leave' and p['riding']:
+                    p['riding']=False
+                    p['x'],p['y']=pos[0]/WORLD_W,(pos[1]+115)/WORLD_H
+                    await send_all({'type':'tram','id':player_id,'riding':False,'x':p['x'],'y':p['y']})
+            elif kind == 'move' and now - last_movement >= .025:
                 try:
                     x, y = float(data['x']), float(data['y'])
                 except (ValueError, TypeError, KeyError):
@@ -150,17 +163,18 @@ async def ws_handler(request):
                 if not (0 <= x <= 1 and 0 <= y <= 1):
                     continue
                 p = room.get(player_id)
+                if p is not None and p.get('riding'):continue
                 if p is None:
                     break
                 # Limit speed to ~0.65 arena widths per second, with some latency allowance.
                 delta = max(.025, min(now - last_movement if last_movement else .05, .15))
-                if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > 125 * delta + 22:
+                if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > 160 * delta + 24:
                     continue
-                if not segment_passable(p['x'],p['y'],x,y,world['homes']):
+                if not segment_passable(p['x'],p['y'],x,y,world['homes'],p['scene']):
                     continue
                 p['x'], p['y'] = x, y
                 last_movement = now
-                await send_all({'type': 'move', 'id': player_id, 'x': x, 'y': y})
+                await send_all({'type': 'move', 'id': player_id, 'x': x, 'y': y,'scene':p['scene']})
             elif kind == 'chat' and now - last_chat >= .45:
                 msg = data.get('text')
                 if not isinstance(msg, str):
@@ -169,7 +183,10 @@ async def ws_handler(request):
                 if not msg:
                     continue
                 last_chat = now
-                await send_all({'type': 'chat', 'id': player_id, 'text': msg, 'at': int(time.time() * 1000)})
+                packet=json.dumps({'type':'chat','id':player_id,'text':msg,'at':int(time.time()*1000)},ensure_ascii=False)
+                for other in room.values():
+                    if other['scene']==room[player_id]['scene'] and not other['ws'].closed:
+                        await other['ws'].send_str(packet)
             elif kind == 'fish' and now - last_fish >= 2.6:
                 # Server chooses fish so everyone sees the same catch.
                 last_fish = now
@@ -183,7 +200,7 @@ async def ws_handler(request):
                 else:
                     fish = 'シーラカンス'
                 await send_all({'type':'fish_result','id':player_id,'fish':fish})
-            elif kind == 'home' and now - last_home >= .6:
+            elif kind == 'home' and room[player_id]['scene']=='outdoor' and not room[player_id]['riding'] and now - last_home >= .6:
                 pos = data.get('pos')
                 if pos is not None:
                     if not isinstance(pos, dict):
