@@ -1,4 +1,4 @@
-// 水上base v2.2 — v2.1 world + v1.9 online community features
+// Online Village v3.2 — illustrated world map, 7 districts, synchronized curved tram
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const canvas=$('game');const ctx=canvas.getContext('2d');const mini=$('mini');const mc=mini.getContext('2d');
@@ -25,13 +25,16 @@ const zones=[
  {id:'homes',name:'住宅街',x:6500,y:3650,color:'#e2d2b2',symbol:'🏡'},
  {id:'central',name:'セントラル広場',x:3900,y:2400,color:'#e9dcaa',symbol:'🌼'}
 ];
+// Landmark interaction hit-areas correspond to the painted scenery; no extra buildings are drawn.
 const hubs=[
- {id:'saijo',name:'西条の掲示板',kind:'hall',x:3400,y:2110,color:'#4e8fcd',board:'saijo'},
- {id:'shop',name:'ものづくり工房',kind:'shop',x:1330,y:1080,color:'#7191a4'},
- {id:'niihama',name:'新居浜の掲示板',kind:'hall',x:4400,y:2110,color:'#d47b70',board:'niihama'},
- {id:'dome',name:'イベントドーム',kind:'dome',x:3900,y:3860,color:'#8ac2db'},
- {id:'cafe',name:'まちのカフェ',kind:'cafe',x:3920,y:1130,color:'#c58e78'}
+ {id:'saijo',name:'西条掲示板',kind:'hall',x:3530,y:2560,color:'#4e8fcd',board:'saijo'},
+ {id:'shop',name:'ものづくり工房',kind:'shop',x:2870,y:1240,color:'#7191a4'},
+ {id:'niihama',name:'新居浜掲示板',kind:'hall',x:4330,y:2560,color:'#d47b70',board:'niihama'},
+ {id:'dome',name:'イベントドーム',kind:'dome',x:5120,y:1900,color:'#8ac2db'},
+ {id:'cafe',name:'まちのカフェ',kind:'cafe',x:3350,y:1650,color:'#c58e78'}
 ];
+const mapArt=new Image();mapArt.src='/static/village-map.webp';
+const scenicPoints=[{x:1250,y:3550,name:'住宅街'},{x:1900,y:2080,name:'交通・物流'},{x:5280,y:3000,name:'イベント'},{x:6620,y:3490,name:'自然・レジャー'}];
 let scene='outdoor',riding=false,tramTipStop=-1;const avatar={x:3900,y:2500};let tx=avatar.x,ty=avatar.y,vw=0,vh=0,dpr=1,zoom=1,last=performance.now(),route=[],placing=false,packing=false;
 const keys=new Set();
 const fract=x=>x-Math.floor(x);
@@ -50,7 +53,7 @@ function roadAt(x,y){return false}
 function hillAt(x,y){return false}
 function seaAt(x,y){return false}
 function hubNear(x,y,pad=0){return hubs.some(h=>{let r=hrect(h);return x>r.l-pad&&x<r.r+pad&&y>r.t-pad&&y<r.b+pad})}
-function treeListForChunk(ix,iy){const arr=[];for(let i=0;i<38;i++){
+function treeListForChunk(ix,iy){const arr=[];for(let i=0;i<8;i++){
  const seed=ix*100000+iy*9271+i*13;const x=ix*CH+35+rnd(seed+12)*(CH-70),y=iy*CH+35+rnd(seed+51)*(CH-70);
  if(x<50||x>W-50||y<50||y>H-50||hubNear(x,y,260)||Math.hypot(x-3900,y-2420)<620||rnd(seed+22)<.54)continue;
  arr.push({x,y,r:19+16*rnd(seed+110),type:Math.floor(rnd(seed+209)*4)});
@@ -64,10 +67,10 @@ let houses=[];function saveHouses(){}
 function blocked(x,y,build=false){
  if(scene!=='outdoor')return x<3540||x>4260||y<2060||y>2770;
  if(x<35||x>W-35||y<40||y>H-40)return true;
- if(treeHit(x,y,build?85:8))return true;
+ // Landscape trees are non-solid. Residential lots are checked separately.
  if(hubNear(x,y,build?235:25))return true;
  if(houses.some(h=>Math.hypot(x-h.x,y-h.y)<(build?170:76)))return true;
- if(build&&(Math.hypot(x-3900,y-2420)<780||Math.min(...zones.slice(0,6).map(z=>Math.hypot(z.x-x,z.y-y)))<240))return true;
+ if(build&&Math.hypot(x-3900,y-2420)<570)return true;
  return false
 }
 function point(x,y){return {x,y}}
@@ -137,30 +140,36 @@ function paintGround(ix,iy){
   else ellipse(xx,yy,5,3,'#f8eee9');
  }
 }
-const tramStops=[
- {name:'工業',x:1050,y:1450},{name:'商業',x:3850,y:690},
- {name:'自然・レジャー',x:6720,y:1450},{name:'住宅街',x:6720,y:3470},
- {name:'イベント広場',x:4150,y:4150},{name:'セントラル広場',x:3900,y:2840},
- {name:'公共交通・物流',x:1080,y:3510}
+// Stops aligned to the illustrated railway. The same normalized curve is used by the server.
+const stationPixels=[
+ ['工業',409,332],['商業',620,351],['自然・レジャー',1007,359],
+ ['住宅街',1115,556],['イベント広場',882,632],
+ ['セントラル広場',685,646],['公共交通・物流',244,507]
 ];
-const TRAM_SPEED=180,TRAM_DWELL=12000;
-const tramLegs=tramStops.map((p,i)=>Math.hypot(tramStops[(i+1)%tramStops.length].x-p.x,tramStops[(i+1)%tramStops.length].y-p.y)/TRAM_SPEED*1000);
+const tramStops=stationPixels.map(([name,px,py])=>({name,x:px/1448*W,y:py/1086*H}));
+const TRAM_SPEED=180, TRAM_DWELL=12000;
+function curvePosition(i,f){
+ const l=tramStops.length,p0=tramStops[(i+l-1)%l],p1=tramStops[i],p2=tramStops[(i+1)%l],p3=tramStops[(i+2)%l];
+ const q=(a,b,c,d)=>.5*((2*b)+(-a+c)*f+(2*a-5*b+4*c-d)*f*f+(-a+3*b-3*c+d)*f*f*f);
+ return {x:q(p0.x,p1.x,p2.x,p3.x),y:q(p0.y,p1.y,p2.y,p3.y)};
+}
+const tramLegs=tramStops.map((_,i)=>{let d=0,last=curvePosition(i,0);for(let k=1;k<=48;k++){const p=curvePosition(i,k/48);d+=Math.hypot(p.x-last.x,p.y-last.y);last=p}return d/TRAM_SPEED*1000});
 const tramCycle=tramLegs.reduce((a,b)=>a+b+TRAM_DWELL,0);
 function tramState(time=Date.now()){
  let t=((time%tramCycle)+tramCycle)%tramCycle;
  for(let i=0;i<tramStops.length;i++){
-  const a=tramStops[i],b=tramStops[(i+1)%tramStops.length];
-  if(t<TRAM_DWELL)return{x:a.x,y:a.y,stop:i,remaining:TRAM_DWELL-t};
+  if(t<TRAM_DWELL)return {...tramStops[i],stop:i,remaining:TRAM_DWELL-t,next:(i+1)%tramStops.length};
   t-=TRAM_DWELL;
-  if(t<tramLegs[i]){const f=t/tramLegs[i];return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,stop:-1,next:(i+1)%tramStops.length}}
+  if(t<tramLegs[i])return {...curvePosition(i,t/tramLegs[i]),stop:-1,next:(i+1)%tramStops.length};
   t-=tramLegs[i];
  }
- return{x:tramStops[0].x,y:tramStops[0].y,stop:0,remaining:0};
+ return {...tramStops[0],stop:0,remaining:0,next:1};
 }
 function drawRails(){
- const pts=tramStops.map(p=>[p.x,p.y]);pts.push(pts[0]);
- line(pts,21,'#c9b6a1');line(pts,12,'#706c64');line(pts,4,'#f7eee0');
- for(const p of tramStops){ellipse(p.x,p.y,54,24,'#f8e9c9');label('🚋 '+p.name,p.x,p.y-55,'#745842')}
+ // Route is lightly overlaid to align the moving car with its own smooth track.
+ const pts=[];for(let i=0;i<tramStops.length;i++)for(let k=0;k<=32;k++){const p=curvePosition(i,k/32);pts.push([p.x,p.y])}
+ line(pts,15,'#67574899');line(pts,9,'#e6ddcebb');line(pts,2,'#755847aa');
+ for(const p of tramStops){ellipse(p.x,p.y+19,58,21,'#f8eddbdc');ellipse(p.x,p.y+19,12,6,'#b78158')}
 }
 function drawTram(t){
  ellipse(t.x+8,t.y+24,57,17,'#374a3750');
@@ -168,7 +177,7 @@ function drawTram(t){
  for(let i=0;i<4;i++)box(t.x-42+i*24,t.y-13,18,22,'#9bc3c6');
  box(t.x-9,t.y-11,18,38,'#c9aa73');
  ellipse(t.x-33,t.y+27,10,10,'#3e4750');ellipse(t.x+35,t.y+27,10,10,'#3e4750');
- label('チンチン電車',t.x,t.y-69,'#924e46');
+ // The railcar is recognizable without a floating name.
 }
 function drawInterior(){
  box(3500,2010,800,820,'#d1ac80');box(3555,2070,690,650,'#fff0d0');
@@ -185,13 +194,12 @@ function chunk(ix,iy){const key=ix+','+iy;if(caches.has(key)){const c=caches.get
 function draw(){cx=ctx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);ctx.fillStyle='#9cc7dc';ctx.fillRect(0,0,vw,vh);ctx.save();ctx.translate(vw/2-tx*zoom,vh/2-ty*zoom);ctx.scale(zoom,zoom);
  const left=tx-vw/zoom/2,top=ty-vh/zoom/2,right=tx+vw/zoom/2,bottom=ty+vh/zoom/2;
  if(scene==='outdoor'){
- for(let y=Math.max(0,Math.floor(top/CH));y<=Math.min(Math.ceil(H/CH)-1,Math.floor(bottom/CH));y++)for(let x=Math.max(0,Math.floor(left/CH));x<=Math.min(Math.ceil(W/CH)-1,Math.floor(right/CH));x++){
- ctx.drawImage(chunk(x,y),x*CH,y*CH)
- }
+ if(mapArt.complete&&mapArt.naturalWidth){const l=Math.max(0,left-70),t=Math.max(0,top-70),r=Math.min(W,right+70),b=Math.min(H,bottom+70);if(r>l&&b>t)ctx.drawImage(mapArt,l/W*mapArt.width,t/H*mapArt.height,(r-l)/W*mapArt.width,(b-t)/H*mapArt.height,l,t,r-l,b-t)}
+ else {for(let y=Math.max(0,Math.floor(top/CH));y<=Math.min(Math.ceil(H/CH)-1,Math.floor(bottom/CH));y++)for(let x=Math.max(0,Math.floor(left/CH));x<=Math.min(Math.ceil(W/CH)-1,Math.floor(right/CH));x++)ctx.drawImage(chunk(x,y),x*CH,y*CH)}
  drawRails();
  }else drawInterior();
  const objects=[];
- for(const h of (scene==='outdoor'?hubs:[]))if(h.x>left-350&&h.x<right+350&&h.y>top-200&&h.y<bottom+240)objects.push({y:h.y+110,draw:()=>drawHub(h)});
+ // Buildings are painted on the master MAP; hub hotspots remain interactive.
  for(const h of (scene==='outdoor'?houses:[]))if(h.x>left-120&&h.x<right+120&&h.y>top-100&&h.y<bottom+90)objects.push({y:h.y+40,draw:()=>drawHouse(h)});
  for(const [id,p] of peers){if(id===myId||((p.scene||'outdoor')!==scene))continue;const tram=tramState();const x=p.riding?tram.x:p.x*W,y=p.riding?tram.y:p.y*H;if(x<left-180||x>right+180||y<top-180||y>bottom+180)continue;
   objects.push({y:y+45,draw:()=>drawAvatar(x,y,p,p.name)});
@@ -265,16 +273,16 @@ const avatarCache=new Map();function drawAvatar(x,y,p,name){
  cx.fillStyle='#f7f2de';cx.fillRect(x-size/2,y-20/zoom-size/2,size,size);
  if(p.avatar){let img=avatarCache.get(p.avatar);if(!img){img=new Image();img.src=p.avatar;avatarCache.set(p.avatar,img);if(avatarCache.size>32)avatarCache.delete(avatarCache.keys().next().value)}if(img.complete&&img.naturalWidth)cx.drawImage(img,x-size/2,y-20/zoom-size/2,size,size)}else{cx.font=`${28/zoom}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('🙂',x,y-20/zoom)}cx.restore();
  cx.strokeStyle='#fff';cx.lineWidth=2/zoom;cx.beginPath();cx.arc(x,y-20/zoom,size/2,0,Math.PI*2);cx.stroke();
- cx.save();cx.font=`${12/zoom}px sans-serif`;cx.textAlign='center';cx.lineWidth=3/zoom;cx.strokeStyle='#203d35';cx.strokeText(name,x,y+20/zoom);cx.fillStyle='#fff';cx.fillText(name,x,y+20/zoom);cx.restore();
+ // Name appears only in the tapped profile card.
  drawSpeechStack(x,y,p.id,p.id===myId||(!p.id&&name.endsWith('（自分）')));
 }
 function drawMini(){const w=mini.width,h=mini.height;mc.clearRect(0,0,w,h);
- for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){mc.fillStyle=districtAt((x+4)/w*W,(y+4)/h*H).color;mc.fillRect(x,y,9,9)}
- mc.strokeStyle='#7d7063';mc.lineWidth=2;mc.beginPath();tramStops.forEach((p,i)=>i?mc.lineTo(p.x/W*w,p.y/H*h):mc.moveTo(p.x/W*w,p.y/H*h));mc.closePath();mc.stroke();
- for(const p of tramStops){mc.fillStyle='#fff5db';mc.fillRect(p.x/W*w-3,p.y/H*h-3,6,6)}
- const p=tramState();mc.fillStyle='#c4524a';mc.beginPath();mc.arc(p.x/W*w,p.y/H*h,5,0,Math.PI*2);mc.fill();
- const px=avatar.x/W*w,py=avatar.y/H*h;mc.fillStyle='#243f48';mc.beginPath();mc.arc(px,py,6,0,Math.PI*2);mc.fill();mc.strokeStyle='#fff';mc.lineWidth=2;mc.stroke();
- mc.strokeStyle='#ffffffd0';mc.lineWidth=2;mc.strokeRect((tx-vw/(2*zoom))/W*w,(ty-vh/(2*zoom))/H*h,vw/zoom/W*w,vh/zoom/H*h)
+ if(mapArt.complete&&mapArt.naturalWidth)mc.drawImage(mapArt,0,0,w,h);
+ else {mc.fillStyle='#afd4a5';mc.fillRect(0,0,w,h)}
+ mc.strokeStyle='#fff9d5ee';mc.lineWidth=2;mc.beginPath();for(let i=0;i<tramStops.length;i++)for(let k=0;k<=20;k++){const p=curvePosition(i,k/20),x=p.x/W*w,y=p.y/H*h;if(i===0&&k===0)mc.moveTo(x,y);else mc.lineTo(x,y)}mc.stroke();
+ const p=tramState();mc.fillStyle='#d34730';mc.beginPath();mc.arc(p.x/W*w,p.y/H*h,5,0,Math.PI*2);mc.fill();
+ const px=avatar.x/W*w,py=avatar.y/H*h;mc.fillStyle='#183d40';mc.beginPath();mc.arc(px,py,5,0,Math.PI*2);mc.fill();mc.strokeStyle='#fff';mc.lineWidth=2;mc.stroke();
+ mc.strokeStyle='#ffffffe0';mc.lineWidth=2;mc.strokeRect((tx-vw/(2*zoom))/W*w,(ty-vh/(2*zoom))/H*h,vw/zoom/W*w,vh/zoom/H*h)
 }
 function nearestHub(){return hubs.slice().sort((a,b)=>Math.hypot(a.x-avatar.x,a.y-avatar.y)-Math.hypot(b.x-avatar.x,b.y-avatar.y))[0]}
 function toast(s){let e=$('toast');e.textContent=s;e.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display='none',3300)}
@@ -286,13 +294,17 @@ function requestPath(x,y){const p=findPath(x,y);if(p.length){route=p;toast('目�
 canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;let x=tx+(e.clientX-vw/2)/zoom,y=ty+(e.clientY-vh/2)/zoom;
  if(placing){if(blocked(x,y,true)){toast('そこには家を置けないで。草地を選んでね');return}send({type:'home',pos:{x:x/W,y:y/H}});placing=false;toast('🏡 設置を申請したで！');return}
  if(packing){const h=houses.find(v=>v.id===ownerId&&Math.hypot(x-v.x,y-v.y)<130);if(!h){toast('自分の家をクリックしてね');return}send({type:'home',pos:null});packing=false;toast('📦 収納を申請したで！');return}
+ if(scene==='outdoor'){
+ const person=[...peers].filter(([id,p])=>id!==myId&&(p.scene||'outdoor')==='outdoor').map(([id,p])=>({id,p,x:p.riding?tramState().x:p.x*W,y:p.riding?tramState().y:p.y*H})).find(v=>Math.hypot(x-v.x,y-v.y-20/zoom)<45/zoom);
+ if(person){const box0=make('div','profile-details');const icon=make('div','','👤');if(person.p.avatar){const im=document.createElement('img');im.src=person.p.avatar;im.width=72;im.height=72;im.style.borderRadius='50%';box0.append(im)}else box0.append(icon);box0.append(make('h3','',person.p.name||'参加者'),make('p','','このワールドでオンライン中'));showModal('プロフィール','タップした人の情報',box0);return}
+ }
  if(scene==='cafe'){if(x<3740&&y>2590){leaveCafe();return}requestPath(x,y);return}
  const t=tramState();if(t.stop>=0&&Math.hypot(x-t.x,y-t.y)<145){send({type:'tram',action:'board'});return}
  const h=hubs.find(v=>Math.hypot(v.x-x,(v.y+55)-y)<190);if(h){visit(h);return}requestPath(x,y)});
 mini.addEventListener('pointerdown',e=>{const r=mini.getBoundingClientRect();requestPath((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H)});
 window.addEventListener('keydown',e=>{if(e.target.matches('textarea,input')||$('modal').classList.contains('open'))return;let k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);e.preventDefault()}});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
-function enterCafe(){if(!connected)return toast('オンライン接続中だよ');if(scene!=='outdoor')return;if(Math.hypot(avatar.x-3920,avatar.y-1300)>310){requestPath(3920,1330);toast('☕ カフェの入口へ向かうで');return}send({type:'scene',scene:'cafe'})}
+function enterCafe(){if(!connected)return toast('オンライン接続中だよ');if(scene!=='outdoor')return;if(Math.hypot(avatar.x-3350,avatar.y-1810)>330){requestPath(3350,1810);toast('☕ カフェの入口へ向かうで');return}send({type:'scene',scene:'cafe'})}
 function leaveCafe(){if(!connected)return;send({type:'scene',scene:'outdoor'})}
 function go(h){if(scene!=='outdoor')return toast('まず建物の外に出てね');requestPath(h.x,h.y+220)}
 $('cafe-enter').onclick=()=>enterCafe();$('room-exit').onclick=()=>leaveCafe();$('tram-board').onclick=()=>send({type:'tram',action:'board'});$('tram-leave').onclick=()=>send({type:'tram',action:'leave'});$('board1').onclick=()=>go(hubs[0]);$('board2').onclick=()=>go(hubs[2]);$('company').onclick=()=>go(hubs[1]);$('dome').onclick=()=>go(hubs[3]);
@@ -301,6 +313,11 @@ $('pack').onclick=()=>{packing=!packing;placing=false;toast(packing?'しまい�
 $('plus').onclick=()=>{zoom=Math.min(1.8,Math.round((zoom+.2)*10)/10);$('scale').textContent=zoom.toFixed(1)+'×'};
 $('minus').onclick=()=>{zoom=Math.max(.55,Math.round((zoom-.2)*10)/10);$('scale').textContent=zoom.toFixed(1)+'×'};
 $('home').onclick=()=>{route=[];tx=avatar.x;ty=avatar.y};
+$('fullmap').onclick=()=>{$('map-overview').hidden=false};
+$('map-close').onclick=()=>{$('map-overview').hidden=true};
+$('map-overview').addEventListener('click',e=>{if(e.target.id==='map-overview')$('map-overview').hidden=true});
+$('map-overview-image').addEventListener('click',e=>{if(scene!=='outdoor')return toast('外に出てから移動先を選んでね');const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;$('map-overview').hidden=true;requestPath(x,y)});
+
 
 // Online world messages (same map and room for phones and desktop).
 function connect(){
@@ -597,7 +614,7 @@ function tick(now){const dt=Math.min((now-last)/1000,.07);last=now;
  const t=tramState();if(riding){avatar.x=t.x;avatar.y=t.y;route=[];}
  const nearTram=scene==='outdoor'&&!riding&&t.stop>=0&&Math.hypot(avatar.x-t.x,avatar.y-t.y)<210;
  $('tram-board').hidden=!nearTram;
- $('room-exit').hidden=scene!=='cafe';$('cafe-enter').hidden=scene!=='outdoor'||Math.hypot(avatar.x-3920,avatar.y-1300)>270;
+ $('room-exit').hidden=scene!=='cafe';$('cafe-enter').hidden=scene!=='outdoor'||Math.hypot(avatar.x-3350,avatar.y-1810)>270;
  const canLeave=riding&&t.stop>=0;
  $('tram-pop').hidden=!canLeave;
  if(canLeave){$('tram-station').textContent='まもなく '+tramStops[t.stop].name;}
