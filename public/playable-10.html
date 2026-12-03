@@ -297,6 +297,18 @@ const BOARD_INTEREST_KEY='online_village07_interest';
 const BOARD_TOKEN_KEY='online_village10_token';
 const BOARD_AUTHOR_KEY='online_village10_author';
 const BOARD_API='/api/village/notices';
+const TEAM_KEY_SESSION='village_board_team_key';
+let teamKey='';
+try{teamKey=sessionStorage.getItem(TEAM_KEY_SESSION)||''}catch{}
+function teamHeaders(extra={}){return {'X-Village-Test-Key':teamKey,...extra}}
+function setTeamKey(value){teamKey=value.trim();try{if(teamKey)sessionStorage.setItem(TEAM_KEY_SESSION,teamKey);else sessionStorage.removeItem(TEAM_KEY_SESSION)}catch{}}
+async function ensureTeamKey(){
+ if(teamKey)return true;
+ const key=prompt('開発チーム用の掲示板アクセスキーを入力してください。\n※キーはGitHubや投稿本文には書かないでください。');
+ if(!key)return false;
+ setTeamKey(key);return true;
+}
+
 const boardAreas=[
  {id:'central',label:'🌼 セントラル',x:3900,y:2620},
  {id:'industry',label:'🏭 工業',x:1120,y:1450},
@@ -327,17 +339,18 @@ function actionButton(label,fn,primary=false){const b=node('button',primary?'pri
 function areaById(id){return boardAreas.find(a=>a.id===id)||boardAreas[0]}
 function goToPostArea(p){close();if(scene==='interior')exitCafe();if(tramPassenger){toast('電車を降りてから移動してください。');return}const a=areaById(p.area);setRoute(a.x,a.y);toast(a.label+'へ徒歩で移動します。')}
 async function refreshBoard(repaint=false){
- try{const r=await fetch(BOARD_API,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.posts))throw Error('不正な応答');
+ try{if(!teamKey){boardOnline=false;boardError='開発チーム用のアクセスキーを入力してください。';return}const r=await fetch(BOARD_API,{cache:'no-store',headers:teamHeaders()});if(!r.ok){if(r.status===403){setTeamKey('');throw Error('アクセスキーが違います。')}throw Error('HTTP '+r.status)}const j=await r.json();if(!Array.isArray(j.posts))throw Error('不正な応答');
    const old=boardPosts.length;boardPosts=j.posts.filter(p=>p&&typeof p.id==='string');boardOnline=true;boardError='';boardFirstLoaded=true;updateUnread();
    if(repaint&&$('modal').classList.contains('open')&&boardTab!=='compose')showBoard(boardTab);
    else if(old&&boardPosts.length>old)toast('📣 新しい投稿が届きました。');
- }catch(e){boardOnline=false;boardError='共有掲示板に接続できません。サーバー側の設定を確認してください。';updateUnread()}
+ }catch(e){boardOnline=false;boardError=String(e.message||e);updateUnread()}
  $('status').textContent=boardOnline?'掲示板オンライン接続中｜未確認・興味ありはこの端末内に保存':'掲示板は未接続｜オンライン投稿はできません';
 }
 function showBoard(tab='all'){boardTab=tab;const n=allPosts().filter(p=>!boardRead[p.id]).length;
  modal('📣 まちの掲示板',`住民の情報を届ける場所。未確認 ${n}件。既読と興味ありはこの端末だけに保存されます。`,root=>{
   root.append(node('div','board-stat',boardOnline?'🟢 共有掲示板に接続中。他の端末の投稿も表示されます。':'🔴 '+boardError));
-  const sync=actionButton('↻ 新着を確認',async()=>{await refreshBoard();showBoard(boardTab)});root.append(sync);
+  const sync=actionButton('↻ 新着を確認',async()=>{if(await ensureTeamKey())await refreshBoard();showBoard(boardTab)});root.append(sync);
+  const changeKey=actionButton('🔑 キーを再入力',async()=>{setTeamKey('');if(await ensureTeamKey())await refreshBoard();showBoard(boardTab)});root.append(changeKey);
   const tabs=node('div','post-tabs');for(const [id,label] of [['all','すべて'],['unread','未確認'],['interested','興味あり'],['compose','＋ 投稿する']]){
    const b=actionButton(label,()=>showBoard(id));if(id===boardTab)b.className='selected';tabs.append(b)
   }root.append(tabs);
@@ -352,8 +365,8 @@ function showBoard(tab='all'){boardTab=tab;const n=allPosts().filter(p=>!boardRe
    else {const confirmBtn=actionButton('🔔 内容を確認する',()=>{boardRead[p.id]=true;saveBoard();updateUnread();showBoard(boardTab);toast('✓ お知らせを確認しました。');});confirmBtn.classList.add('confirm-action');buttons.append(confirmBtn)}
    buttons.append(actionButton(boardInterest[p.id]?'★ 興味あり':'☆ 興味あり',()=>{boardInterest[p.id]=!boardInterest[p.id];saveBoard();showBoard(boardTab)}));
    buttons.append(actionButton('📍 この場所へ行く',()=>goToPostArea(p),true));
-   if(boardOwned.includes(p.id)){buttons.append(actionButton('削除',async()=>{if(!confirm('この投稿を削除しますか？'))return;
-      try{const res=await fetch(BOARD_API+'/'+encodeURIComponent(p.id),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:boardToken})});if(!res.ok)throw Error(await res.text());boardOwned=boardOwned.filter(id=>id!==p.id);saveBoard();await refreshBoard();showBoard(boardTab);toast('投稿を削除しました。')}catch(e){toast('削除できませんでした。')}}))}
+   if(boardOnline&&!p.id.startsWith('demo')){buttons.append(actionButton('削除',async()=>{if(!confirm('この投稿を削除しますか？'))return;
+      try{const res=await fetch(BOARD_API+'/'+encodeURIComponent(p.id),{method:'DELETE',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({token:boardToken})});if(!res.ok)throw Error(await res.text());boardOwned=boardOwned.filter(id=>id!==p.id);saveBoard();await refreshBoard();showBoard(boardTab);toast('投稿を削除しました。')}catch(e){toast('削除できませんでした。')}}))}
    card.append(buttons);root.append(card)
   }
  })
@@ -366,17 +379,17 @@ function showCompose(root){const form=node('form','');const f=(label,ctrl)=>{con
  const category=selection('種類',['情報交換','イベント','教えて・教えます','募集','地域情報','作品紹介'].map(v=>[v,v]));
  const area=selection('関連エリア',boardAreas.map(a=>[a.id,a.label]));
  const scope=selection('開催・参加の形式',[['オンライン','オンライン完結'],['現地','現地開催'],['両方','オンライン・現地の両方']]);
- form.append(node('p','board-help','投稿は他の利用者に公開されます。個人情報や連絡先は書かないでください。サーバー再起動で投稿が消える場合があります。'));
+ form.append(node('p','board-help','この掲示板の投稿は開発チームのアクセスキーを持つ人にだけ共有されます。チーム内の誰でも削除できます。サーバー再起動で投稿が消える場合があります。'));
  const submit=node('button','board-submit','📣 共有掲示板に投稿する');submit.type='submit';submit.disabled=!boardOnline;
  if(!boardOnline)form.append(node('div','board-stat','共有サーバーに接続できるまで投稿できません。'));
  form.append(submit);
  form.onsubmit=async e=>{e.preventDefault();if(!boardOnline)return;const t=title.value.trim(),b=body.value.trim(),n=author.value.trim();if(!t||!b||!n)return;
-   submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken})});
+   submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken})});
      if(!res.ok)throw Error(await res.text());const j=await res.json();boardOwned.push(j.post.id);boardRead[j.post.id]=true;boardAuthor=n;try{localStorage.setItem(BOARD_AUTHOR_KEY,n)}catch{}saveBoard();await refreshBoard();showBoard('all');toast('📣 投稿がほかの端末にも公開されました。');
    }catch(err){submit.disabled=false;submit.textContent='📣 共有掲示板に投稿する';toast('投稿できませんでした。接続状態を確認してください。');}
  };root.append(form)
 }
-$('board').onclick=async()=>{await refreshBoard();showBoard('all')};updateUnread();refreshBoard();setInterval(()=>refreshBoard(false),15000);
+$('board').onclick=async()=>{if(await ensureTeamKey())await refreshBoard();showBoard('all')};updateUnread();if(teamKey)refreshBoard();setInterval(()=>{if(teamKey)refreshBoard(false)},15000);
 
 $('help').onclick=()=>modal('遊び方','これは本番サイトの上書きではなく、ゲーム構造を検証する独立した第一歩。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・池を迂回して歩く。WASD・矢印キーでも移動できる。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
 let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
