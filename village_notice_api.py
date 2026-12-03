@@ -1,6 +1,5 @@
-"""PLAYABLE 10 bulletin API. SQLite on Render free tier is ephemeral.
-
-Use a managed persistent DB before public rollout; no user accounts or moderation UI yet.
+"""Team-only bulletin API. Requires a server-side shared secret for every operation.
+SQLite on the Render free tier is ephemeral; not ready for public release.
 """
 import hashlib
 import json
@@ -18,7 +17,18 @@ AREAS = {'central','industry','commerce','nature','transport','event','homes'}
 SCOPES = {'オンライン','現地','両方'}
 TOKEN_RE = re.compile(r'^[a-f0-9]{32}$')
 ID_RE = re.compile(r'^[a-f0-9]{24}$')
-_last_post = {}
+_last_post = {}  # Kept for schema compatibility; posting is not rate-limited for team testing.
+
+
+def require_team_access(request):
+    """Fail closed until a strong shared secret is configured in Render."""
+    secret = os.environ.get('VILLAGE_TEST_PASSWORD', '')
+    if not secret:
+        raise web.HTTPServiceUnavailable(text='掲示板のチームアクセス設定が未完了です。')
+    supplied = request.headers.get('X-Village-Test-Key', '')
+    if not supplied or not secrets.compare_digest(supplied, secret):
+        raise web.HTTPForbidden(text='開発チーム用のアクセスキーが必要です。')
+
 
 
 def db():
@@ -40,6 +50,7 @@ def output(row):
 
 
 async def get_posts(request):
+    require_team_access(request)
     with db() as con:
         rows = con.execute('''SELECT id,title,body,category,area,scope,author,created_at
                               FROM village_notices ORDER BY created_at DESC LIMIT 100''').fetchall()
@@ -47,6 +58,7 @@ async def get_posts(request):
 
 
 async def create_post(request):
+    require_team_access(request)
     if request.content_length is not None and request.content_length > 4096:
         raise web.HTTPRequestEntityTooLarge(max_size=4096,actual_size=request.content_length)
     try:
@@ -62,35 +74,27 @@ async def create_post(request):
     if category not in CATEGORIES or area not in AREAS or scope not in SCOPES:raise web.HTTPBadRequest(text='分類が不正です。')
     if not isinstance(token,str) or not TOKEN_RE.fullmatch(token):raise web.HTTPBadRequest(text='投稿の識別情報がありません。')
     key=(request.remote,hashlib.sha256(token.encode()).hexdigest())
-    now=time.monotonic()
-    if now-_last_post.get(key,0)<15:raise web.HTTPTooManyRequests(text='次の投稿まで15秒ほど空けてください。')
     ident=secrets.token_hex(12); created=int(time.time()*1000)
     row=(ident,title.strip(),body.strip(),category,area,scope,author.strip(),key[1],created)
     with db() as con:
         con.execute('''INSERT INTO village_notices
           (id,title,body,category,area,scope,author,owner_digest,created_at)
           VALUES(?,?,?,?,?,?,?,?,?)''',row)
-    _last_post[key]=now
     return web.json_response({'post':output((ident,title.strip(),body.strip(),category,area,scope,author.strip(),created))},status=201)
 
 
 async def delete_post(request):
+    require_team_access(request)
     ident=request.match_info['ident']
     if not ID_RE.fullmatch(ident):raise web.HTTPNotFound()
     try:obj=await request.json()
     except (ValueError, UnicodeError):raise web.HTTPBadRequest()
     if not isinstance(obj,dict):raise web.HTTPBadRequest()
-    token=obj.get('token'); admin=obj.get('admin')
-    secret=os.environ.get('VILLAGE_NOTICE_ADMIN_TOKEN','')
-    is_admin=bool(secret and isinstance(admin,str) and secrets.compare_digest(secret,admin))
-    if not is_admin and (not isinstance(token,str) or not TOKEN_RE.fullmatch(token)):
-        raise web.HTTPForbidden(text='この投稿を削除できません。')
+    # Team members can delete ANY post after proving shared-secret access.
     with db() as con:
-        row=con.execute('SELECT owner_digest FROM village_notices WHERE id=?',(ident,)).fetchone()
-        if not row:raise web.HTTPNotFound()
-        is_owner=isinstance(token,str) and TOKEN_RE.fullmatch(token) and secrets.compare_digest(row[0],hashlib.sha256(token.encode()).hexdigest())
-        if not (is_admin or is_owner):raise web.HTTPForbidden(text='この投稿を削除できません。')
-        con.execute('DELETE FROM village_notices WHERE id=?',(ident,))
+        result=con.execute('DELETE FROM village_notices WHERE id=?',(ident,))
+        if result.rowcount==0:
+            raise web.HTTPNotFound()
     return web.json_response({'ok':True})
 
 
