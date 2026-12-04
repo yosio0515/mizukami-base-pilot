@@ -213,8 +213,11 @@ async def ws_handler(request):
                     break
                 # Limit speed to ~0.65 arena widths per second, with some latency allowance.
                 delta = max(.025, min(now - last_movement if last_movement else .05, .15))
-                max_speed=390 if is_team_v2 else 160
-                if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > max_speed * delta + 24:
+                # Team V2 is a prototype with client-side collision and tram positions.
+                # Rejecting position packets using the older map's step limits caused
+                # permanent desync whenever a client skipped frames or boarded a tram.
+                # Other (legacy) rooms retain the original movement speed check.
+                if not is_team_v2 and math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > 160 * delta + 24:
                     continue
                 # Team V2 uses its own client-side map collisions; do not apply old-map blockers.
                 if is_team_v2:
