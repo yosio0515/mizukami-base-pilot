@@ -119,7 +119,7 @@ async def ws_handler(request):
         spawn_y=(2540+(slot//5)*50)/WORLD_H
     if not is_team_v2 and blocked(spawn_x,spawn_y):
         spawn_x,spawn_y = 3900/WORLD_W,2720/WORLD_H
-    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False}
+    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False,'tram_id':None}
 
     async def send_all(data):
         packet = json.dumps(data, ensure_ascii=False)
@@ -131,8 +131,8 @@ async def ws_handler(request):
                     pass
 
     try:
-        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding']} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}})
-        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False})
+        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding'],'tram_id':p.get('tram_id')} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}})
+        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False,'tram_id':None})
         last_movement = 0
         last_chat = 0
         last_fish = 0
@@ -170,6 +170,27 @@ async def ws_handler(request):
                 await send_all({'type':'scene','id':player_id,'scene':target,'x':p['x'],'y':p['y'],'riding':False})
             elif kind == 'tram':
                 action=data.get('action');p=room[player_id]
+                if is_team_v2:
+                    # V2 tram tracks are client-deterministic and use another route than the old demo.
+                    # Broadcast boarding and disembarking to other participants in the same room.
+                    if p['scene']!='outdoor':continue
+                    if action=='board' and not p['riding'] and data.get('tram_id') in (1,2):
+                        try:x,y=float(data['x']),float(data['y'])
+                        except (KeyError,TypeError,ValueError):continue
+                        if not (0<=x<=1 and 0<=y<=1):continue
+                        if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H)>420:continue
+                        p['riding']=True;p['tram_id']=data['tram_id'];p['x'],p['y']=x,y
+                        last_movement=now
+                        await send_all({'type':'tram','id':player_id,'riding':True,'tram_id':p['tram_id'],'x':x,'y':y})
+                    elif action=='leave' and p['riding']:
+                        try:x,y=float(data['x']),float(data['y'])
+                        except (KeyError,TypeError,ValueError):continue
+                        if not (0<=x<=1 and 0<=y<=1):continue
+                        if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H)>470:continue
+                        p['riding']=False;p['tram_id']=None;p['x'],p['y']=x,y
+                        last_movement=now
+                        await send_all({'type':'tram','id':player_id,'riding':False,'tram_id':None,'x':x,'y':y})
+                    continue
                 pos,stop=tram_state()
                 if p['scene']!='outdoor' or stop<0:continue
                 if action=='board' and not p['riding'] and math.hypot(p['x']*WORLD_W-pos[0],p['y']*WORLD_H-pos[1])<220:
@@ -187,7 +208,7 @@ async def ws_handler(request):
                 if not (0 <= x <= 1 and 0 <= y <= 1):
                     continue
                 p = room.get(player_id)
-                if p is not None and p.get('riding'):continue
+                if p is not None and p.get('riding') and not is_team_v2:continue
                 if p is None:
                     break
                 # Limit speed to ~0.65 arena widths per second, with some latency allowance.
