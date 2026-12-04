@@ -394,12 +394,55 @@ async def ws_handler(request):
             # Houses and shared drawing remain in memory while the server lives.
     return ws
 
+
+# Fishing results are returned directly to the requesting browser instead of being
+# piggybacked on the multiplayer websocket.  This avoids missed/dropped catch events.
+_FISH_HTTP_COOLDOWNS = {}
+
+async def fish_catch(request):
+    if request.content_length is not None and request.content_length > 2048:
+        raise web.HTTPRequestEntityTooLarge(max_size=2048, actual_size=request.content_length)
+    if request.content_type != 'application/json':
+        return web.json_response({'error':'釣りの通信形式が不正です。'},status=415)
+    try:
+        data = await request.json()
+        if not isinstance(data,dict):raise ValueError('invalid payload')
+        x,y = float(data['x']),float(data['y'])
+    except (ValueError,TypeError,KeyError):
+        return web.json_response({'error':'釣り場の位置情報が不正です。'},status=400)
+    if not (math.isfinite(x) and math.isfinite(y) and 0<=x<=1 and 0<=y<=1):
+        return web.json_response({'error':'釣り場の位置情報が不正です。'},status=400)
+    xx,yy=x*WORLD_W,y*WORLD_H
+    if not (7090<xx<7640 and abs(yy-1050)<135):
+        return web.json_response({'error':'大桟橋の先端から釣ってください。'},status=400)
+    now=time.monotonic()
+    ip=request.remote or 'unknown'
+    # Only a test-world cooldown; persistent account/auth verification is future work.
+    last=_FISH_HTTP_COOLDOWNS.get(ip,0)
+    if now-last<2.6:
+        return web.json_response({'error':'もう少し時間を空けて釣ってください。'},status=429)
+    _FISH_HTTP_COOLDOWNS[ip]=now
+    if len(_FISH_HTTP_COOLDOWNS)>2000:
+        _FISH_HTTP_COOLDOWNS.clear()
+        _FISH_HTTP_COOLDOWNS[ip]=now
+    if random.random()<.12:
+        f=random.choice(FISH_TRASH)
+        result={'kind':'trash','id':f['id'],'name':f['name']}
+    else:
+        # SSR ☆5 remain impossible to obtain regardless of gear in this version.
+        candidates=[f for f in FISH_SPECIES if f['star']<5 and f['weight']>0]
+        f=random.choices(candidates,weights=[c['weight'] for c in candidates],k=1)[0]
+        result={'kind':'fish','id':f['id'],'name':f['name'],
+                'size':round(random.uniform(f['min'],f['max']),1),'star':f['star']}
+    return web.json_response(result,headers={'Cache-Control':'no-store'})
+
 app = web.Application()
 app.router.add_get('/', index)
 register_boards(app)
 register_village_notices(app)
 app.router.add_get('/health', health)
 app.router.add_get('/ws', ws_handler)
+app.router.add_post('/api/village/fish/catch', fish_catch)
 app.router.add_static('/static/', ROOT / 'public', show_index=False)
 
 if __name__ == '__main__':
