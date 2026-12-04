@@ -95,6 +95,7 @@ async def health(request):
 
 async def ws_handler(request):
     room_id = request.query.get('room', 'main')
+    is_team_v2 = room_id == 'team-v2'
     if not ROOM_RE.fullmatch(room_id):
         return web.Response(status=400, text='Invalid room')
     secret = os.environ.get('ROOM_PASSWORD', '')
@@ -111,9 +112,12 @@ async def ws_handler(request):
     owner_id = ('owner-' + owner_token) if re.fullmatch(r'[a-f0-9]{24,40}',owner_token) else player_id
     slot = len(room)
     # Start everyone on the shared crossroads near Mizukami Paint.
-    spawn_x = (3790 + (slot%5)*42)/WORLD_W
-    spawn_y = (2540 + (slot//5)*50)/WORLD_H
-    if blocked(spawn_x,spawn_y):
+    if is_team_v2:
+        spawn_x,spawn_y=(3940+(slot%5)*12)/WORLD_W,(2710+(slot//5)*12)/WORLD_H
+    else:
+        spawn_x=(3790+(slot%5)*42)/WORLD_W
+        spawn_y=(2540+(slot//5)*50)/WORLD_H
+    if not is_team_v2 and blocked(spawn_x,spawn_y):
         spawn_x,spawn_y = 3900/WORLD_W,2720/WORLD_H
     room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False}
 
@@ -152,11 +156,16 @@ async def ws_handler(request):
                 if target not in ('outdoor','cafe') or room[player_id].get('riding'):continue
                 p=room[player_id]
                 if target=='cafe':
-                    if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-3350,p['y']*WORLD_H-1810)>320:continue
-                    p['x'],p['y']=3900/WORLD_W,2550/WORLD_H
+                    if is_team_v2:
+                        if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-4295,p['y']*WORLD_H-2283)>350:continue
+                        p['x'],p['y']=540/WORLD_W,620/WORLD_H
+                    else:
+                        if p['scene']!='outdoor' or math.hypot(p['x']*WORLD_W-3350,p['y']*WORLD_H-1810)>320:continue
+                        p['x'],p['y']=3900/WORLD_W,2550/WORLD_H
                 else:
                     if p['scene']!='cafe':continue
-                    p['x'],p['y']=3350/WORLD_W,1850/WORLD_H
+                    if is_team_v2:p['x'],p['y']=4295/WORLD_W,2365/WORLD_H
+                    else:p['x'],p['y']=3350/WORLD_W,1850/WORLD_H
                 p['scene']=target
                 await send_all({'type':'scene','id':player_id,'scene':target,'x':p['x'],'y':p['y'],'riding':False})
             elif kind == 'tram':
@@ -183,9 +192,13 @@ async def ws_handler(request):
                     break
                 # Limit speed to ~0.65 arena widths per second, with some latency allowance.
                 delta = max(.025, min(now - last_movement if last_movement else .05, .15))
-                if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > 160 * delta + 24:
+                max_speed=390 if is_team_v2 else 160
+                if math.hypot((x-p['x'])*WORLD_W,(y-p['y'])*WORLD_H) > max_speed * delta + 24:
                     continue
-                if not segment_passable(p['x'],p['y'],x,y,world['homes'],p['scene']):
+                # Team V2 uses its own client-side map collisions; do not apply old-map blockers.
+                if is_team_v2:
+                    if p['scene']!='outdoor' or not (35<=x*WORLD_W<=WORLD_W-35 and 40<=y*WORLD_H<=WORLD_H-40):continue
+                elif not segment_passable(p['x'],p['y'],x,y,world['homes'],p['scene']):
                     continue
                 p['x'], p['y'] = x, y
                 last_movement = now
