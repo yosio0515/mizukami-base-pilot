@@ -417,7 +417,7 @@ function sceneOut(){zoneGround();paintRails();
  objects.push({y:1420,fn:()=>shopStall(1070,1390,'#e9a5b1','花と雑貨')},{y:1450,fn:()=>shopStall(1630,1420,'#abd69d','森のパン')},{y:fountain.y,fn:fountainShape});
  objects.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());g.restore();
  for(const tram of trams)paintTram(tram);for(const p of petState)paintPet(p);
- if(!tramPassenger)avatar(player.x,player.y);
+ avatar(player.x,tramPassenger?player.y-60:player.y);
  paintChatParticipants();
 }
 
@@ -548,6 +548,27 @@ function paintFurniture(f){let {x,y}=f;ell(x,y+25,65,22,'#56422b30');if(f.type==
 // Network transport reuses the existing /ws room. Offline file preview remains usable.
 const CHAT_LIFETIME=15000,CHAT_MAX_BUBBLES=6;
 const chatMessages=[];const otherResidents=new Map();
+// Each peer has a smoothed render position separate from latest network position.
+function newResident(p){
+ const x=Number(p.x)*world.w,y=Number(p.y)*world.h;
+ return {x,y,rx:x,ry:y,scene:p.scene||'outdoor',name:p.name||'参加者',
+         riding:!!p.riding,tram_id:p.tram_id||null};
+}
+function residentPosition(p){
+ if(p.riding&&p.tram_id){const tram=trams.find(t=>t.id===p.tram_id);
+   if(tram)return {x:tram.x,y:tram.y-60};}
+ return {x:p.rx??p.x,y:p.ry??p.y};
+}
+function smoothResidents(dt){
+ for(const p of otherResidents.values()){
+   const dist=Math.hypot(p.x-(p.rx??p.x),p.y-(p.ry??p.y));
+   // Teleports/scene switches snap; normal walking smooths rapidly (~100ms).
+   const blend=dist>400?1:1-Math.exp(-dt*11);
+   p.rx=(p.rx??p.x)+(p.x-(p.rx??p.x))*blend;
+   p.ry=(p.ry??p.y)+(p.y-(p.ry??p.y))*blend;
+ }
+}
+
 let chatSocket=null,chatId='',chatRetry=0,chatPosClock=0,chatState='offline';
 const chatNameEl=$('chatname'),chatMessageEl=$('chatmessage'),chatStateEl=$('chatstate');
 try{myAvatarData=localStorage.getItem(AVATAR_STORAGE_KEY)||'';cacheAvatar('__me__',myAvatarData)}catch{}
@@ -589,17 +610,17 @@ function connectVillageChat(){
  try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
  chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'});publishMyAvatar()};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者',riding:!!p.riding,tram_id:p.tram_id||null});cacheAvatar(p.id,p.avatar)}}}
-  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者',riding:!!msg.riding,tram_id:msg.tram_id||null});cacheAvatar(msg.id,msg.avatar)}
+  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,newResident(p));cacheAvatar(p.id,p.avatar)}}}
+  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,newResident(msg));cacheAvatar(msg.id,msg.avatar)}
   else if(msg.type==='leave'){otherResidents.delete(msg.id);avatarImages.delete(msg.id)}
   else if(msg.type==='move'){let p=otherResidents.get(msg.id);if(p){p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h;p.scene=msg.scene||p.scene}}
-  else if(msg.type==='tram'){let p=otherResidents.get(msg.id);if(p){p.riding=!!msg.riding;p.tram_id=msg.tram_id||null;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
-  else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
+  else if(msg.type==='tram'){let p=otherResidents.get(msg.id);if(p){p.riding=!!msg.riding;p.tram_id=msg.tram_id||null;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
+  else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
   else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
   else if(msg.type==='chat'){if(msg.id!==chatId)rememberChat(msg.id,msg.text)};
  };
- chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();if(chatRetry++<4)setTimeout(connectVillageChat,Math.min(25000,3000*chatRetry))};
+ chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();setTimeout(connectVillageChat,Math.min(25000,3000*Math.min(++chatRetry,8)))};
  chatSocket.onerror=()=>{chatStatus('offline')};
 }
 window.addEventListener('village-chat15-send',e=>{
@@ -612,7 +633,7 @@ window.addEventListener('village-chat15-send',e=>{
   if(chatState==='online'){sendRealtime({type:'name',name:n});sendRealtime({type:'chat',text:txt})}
 });
 chatNameEl.addEventListener('change',()=>{const n=chatNameEl.value.trim().slice(0,16)||'参加者';try{localStorage.setItem('online_village_chat_name',n)}catch{};sendRealtime({type:'name',name:n})});
-function chatHeartbeat(dt){chatPosClock+=dt;if(chatPosClock<.13)return;chatPosClock=0;if(chatState!=='online'||!chatId)return;
+function chatHeartbeat(dt){chatPosClock+=dt;if(chatPosClock<.10)return;chatPosClock=0;if(chatState!=='online'||!chatId)return;
  // Old server has its own collision map; movements rejected by that map may appear delayed to other people.
  if(scene==='outdoor')sendRealtime({type:'move',x:Math.max(0,Math.min(1,player.x/world.w)),y:Math.max(0,Math.min(1,player.y/world.h))});
 }
@@ -646,8 +667,9 @@ function paintDOMChatBubbles(){
    // Newest bubble closest to the avatar; older ones rise above it.
    entries.reverse().forEach(({m,mine,peer},stack)=>{
      const id=k+'_'+m.at+'_'+m.text;
-     const x=mine?(scene==='outdoor'?player.x:540):(scene==='outdoor'?peer.x:540);
-     const y=mine?(scene==='outdoor'?player.y:620):(scene==='outdoor'?peer.y:620);
+     const rp=mine?null:residentPosition(peer);
+     const x=mine?(scene==='outdoor'?player.x:540):(scene==='outdoor'?rp.x:540);
+     const y=mine?(scene==='outdoor'?(tramPassenger?player.y-60:player.y):620):(scene==='outdoor'?rp.y:620);
      const sx=vw/2+(x-camera.x)*zoom;
      // Stable, subtle horizontal sway: never randomize every animation frame.
      let bubbleSeed=0;
@@ -674,8 +696,7 @@ function paintDOMChatBubbles(){
 function paintChatParticipants(){
  // Draw distant residents only when the websocket knows them; names remain hidden by default.
  for(const [id,p] of otherResidents){if((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')){
- const train=p.riding?trams.find(t=>t.id===p.tram_id):null;
- const x=scene==='outdoor'?(train?train.x:p.x):540,y=scene==='outdoor'?(train?train.y-60:p.y):620;avatar(x,y,id)
+ const pos=residentPosition(p);const x=scene==='outdoor'?pos.x:540,y=scene==='outdoor'?pos.y:620;avatar(x,y,id)
  }}
 
 }
@@ -688,7 +709,7 @@ function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(con
    else{const arriving=trams.find(t=>t.wait>0&&t.stop===idx);if(arriving)boardLocalTram(arriving)}
  }
  petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y+(vw<=680?35:-185)-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
- chatHeartbeat(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
+ chatHeartbeat(dt);smoothResidents(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
 function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
 $('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
 $('owner').onclick=()=>{ownerPreview=!ownerPreview;try{localStorage.setItem('village_playable02_owner_preview',ownerPreview?'yes':'no')}catch{};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';if(scene==='interior'){$('edit').style.display=ownerPreview?'':'none';edit=false}toast(ownerPreview?'オーナー権限の画面デモを有効にしました。':'見学者モードに戻しました。')};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';
