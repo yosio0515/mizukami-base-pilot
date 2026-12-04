@@ -33,14 +33,19 @@
 .chat-bubble.mine{border-color:#dba651;background:#fff8da}
 .chat-bubble.mine:after{background:#fff8da;border-color:#dba651}
 @media(max-width:600px){.chat-bubble{font-size:16px;padding:10px 12px}}
+
+/* Pictures are selectable in the board; the game itself remains touch-first. */
+.post-picture{display:block;width:min(100%,480px);max-height:320px;object-fit:contain;background:#eff2eb;border-radius:12px;margin:10px 0;cursor:zoom-in}
+.board-upload-preview{max-width:180px;max-height:145px;object-fit:contain;display:block;border-radius:10px;margin-top:8px}
+#avatarfile,#boardfile{display:none}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
 <div id="hint" class="pill">地面をタップして歩く · WASDでも移動</div>
 <div id="notice"></div><button id="action"></button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
 <form id="chatbar" autocomplete="off"><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
-<div id="chatbubbles" aria-live="polite"></div>
+<div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
 /* Send handler intentionally separate from game engine so errors elsewhere cannot disable chat. */
 #chatbar{z-index:20!important}
@@ -343,7 +348,20 @@ function sceneOut(){zoneGround();paintRails();
  paintChatParticipants();
 }
 
-function avatar(x,y){ell(x,y+23,26,8,'#344f3b44');ell(x,y-5,28,30,'#fff9ec');ell(x,y-6,22,22,'#f7cb9b');ell(x-7,y-8,2,3,'#4c4136');ell(x+7,y-8,2,3,'#4c4136');g.beginPath();g.arc(x,y-4,6,.25,Math.PI-.25);g.strokeStyle='#a65b55';g.lineWidth=2;g.stroke();ell(x-19,y-1,4,4,'#f2a0a0');ell(x+19,y-1,4,4,'#f2a0a0');polygon([[x-21,y-17],[x,y-36],[x+19,y-17]],'#865f4b');rr(x-6,y+22,12,9,3,'#668d7c')}
+// Draw the chosen profile JPEG as a clipped circle, or use the original character.
+const avatarImages=new Map();let myAvatarData='';const AVATAR_STORAGE_KEY='online_village_v2_avatar_jpeg';
+function cacheAvatar(id,data){
+ if(!data||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data)){avatarImages.delete(id);return}
+ const img=new Image();img.onload=()=>{avatarImages.set(id,img)};img.onerror=()=>avatarImages.delete(id);img.src=data;
+}
+function avatar(x,y,avatarId='__me__'){
+ const img=avatarImages.get(avatarId);
+ if(img&&img.complete&&img.naturalWidth){
+  g.save();ell(x,y+25,26,8,'#344f3b44');g.beginPath();g.arc(x,y-9,29,0,TAU);g.clip();g.drawImage(img,x-29,y-38,58,58);g.restore();
+  g.beginPath();g.arc(x,y-9,29,0,TAU);g.lineWidth=3;g.strokeStyle='#fff9ec';g.stroke();
+  rr(x-7,y+22,14,8,4,'#668d7c');return;
+ }
+ell(x,y+23,26,8,'#344f3b44');ell(x,y-5,28,30,'#fff9ec');ell(x,y-6,22,22,'#f7cb9b');ell(x-7,y-8,2,3,'#4c4136');ell(x+7,y-8,2,3,'#4c4136');g.beginPath();g.arc(x,y-4,6,.25,Math.PI-.25);g.strokeStyle='#a65b55';g.lineWidth=2;g.stroke();ell(x-19,y-1,4,4,'#f2a0a0');ell(x+19,y-1,4,4,'#f2a0a0');polygon([[x-21,y-17],[x,y-36],[x+19,y-17]],'#865f4b');rr(x-6,y+22,12,9,3,'#668d7c')}
 function screenToWorld(sx,sy){return{x:(sx-vw/2)/zoom+camera.x,y:(sy-vh/2)/zoom+camera.y}}
 function within(x,y,rect,pad=0){return x>rect.x-rect.w/2-pad&&x<rect.x+rect.w/2+pad&&y>rect.y-rect.h*.65-pad&&y<rect.y+rect.h*.4+pad}
 // PLAYABLE 08: water and buildings are solid, and automatic travel uses A* waypoints.
@@ -458,6 +476,33 @@ const CHAT_LIFETIME=15000,CHAT_MAX_BUBBLES=6;
 const chatMessages=[];const otherResidents=new Map();
 let chatSocket=null,chatId='',chatRetry=0,chatPosClock=0,chatState='offline';
 const chatNameEl=$('chatname'),chatMessageEl=$('chatmessage'),chatStateEl=$('chatstate');
+try{myAvatarData=localStorage.getItem(AVATAR_STORAGE_KEY)||'';cacheAvatar('__me__',myAvatarData)}catch{}
+function publishMyAvatar(){if(myAvatarData)sendRealtime({type:'avatar',avatar:myAvatarData})}
+async function jpegFromFile(file,maxSide,maxBytes){
+ if(!file||file.size>15*1024*1024)throw Error('15MB以下の画像を選んでください。');
+ const url=URL.createObjectURL(file);let im;
+ try{im=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('画像を読み込めません。JPEGまたはPNGなどを試してください。'));img.src=url})}
+ finally{URL.revokeObjectURL(url)}
+ if(!im.naturalWidth||!im.naturalHeight)throw Error('画像が読み込めません。');
+ for(let size=maxSide;size>=96;size=Math.round(size*.8)){
+  const scale=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+  const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);
+  for(const quality of [.78,.65,.50,.38]){
+   const data=c.toDataURL('image/jpeg',quality);
+   if(data.length<maxBytes*4/3)return data;
+  }
+ }
+ throw Error('画像を小さくできませんでした。別の画像をお試しください。');
+}
+$('avatarchoose').onclick=()=>$('avatarfile').click();
+$('avatarfile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{const data=await jpegFromFile(file,144,22000);myAvatarData=data;cacheAvatar('__me__',data);
+  try{localStorage.setItem(AVATAR_STORAGE_KEY,data)}catch{toast('画像は変更できましたが、この端末への保存に失敗しました。')}
+  publishMyAvatar();toast('🖼️ アイコンを変更しました！')
+ }catch(err){toast('画像を設定できません：'+err.message)}finally{e.target.value=''}
+});
 try{chatNameEl.value=localStorage.getItem('online_village_chat_name')||'よしお'}catch{}
 function chatStatus(v){chatState=v;chatStateEl.textContent=v==='online'?'🟢 みんなと会話中':v==='connecting'?'🟡 チャット接続中':'⚪ オフライン試遊（自分の吹き出しのみ）'}
 function cleanChatText(v){return String(v||'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,80)}
@@ -468,17 +513,18 @@ function connectVillageChat(){
  chatStatus('connecting');
  const proto=location.protocol==='https:'?'wss:':'ws:';
  try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
- chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'})};
+ chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'});publishMyAvatar()};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId)otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者'})}}
-  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者'})}
-  else if(msg.type==='leave'){otherResidents.delete(msg.id)}
+  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者'});cacheAvatar(p.id,p.avatar)}}}
+  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者'});cacheAvatar(msg.id,msg.avatar)}
+  else if(msg.type==='leave'){otherResidents.delete(msg.id);avatarImages.delete(msg.id)}
   else if(msg.type==='move'){let p=otherResidents.get(msg.id);if(p){p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h;p.scene=msg.scene||p.scene}}
   else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
+  else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
   else if(msg.type==='chat'){if(msg.id!==chatId)rememberChat(msg.id,msg.text)};
  };
- chatSocket.onclose=()=>{chatStatus('offline');chatId='';otherResidents.clear();if(chatRetry++<4)setTimeout(connectVillageChat,Math.min(25000,3000*chatRetry))};
+ chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();if(chatRetry++<4)setTimeout(connectVillageChat,Math.min(25000,3000*chatRetry))};
  chatSocket.onerror=()=>{chatStatus('offline')};
 }
 window.addEventListener('village-chat15-send',e=>{
@@ -548,7 +594,7 @@ function paintDOMChatBubbles(){
 function paintChatParticipants(){
  // Draw distant residents only when the websocket knows them; names remain hidden by default.
  for(const [id,p] of otherResidents){if((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')){
- const x=scene==='outdoor'?p.x:540,y=scene==='outdoor'?p.y:620;avatar(x,y)
+ const x=scene==='outdoor'?p.x:540,y=scene==='outdoor'?p.y:620;avatar(x,y,id)
  }}
 
 }
@@ -672,7 +718,14 @@ function showBoard(tab='all'){boardTab=tab;const n=allPosts().filter(p=>!boardRe
   if(posts.length===0){root.append(node('p','board-stat','該当するお知らせはありません。'));return}
   for(const p of posts){const isConfirmed=!!boardRead[p.id];const card=node('article','post-card '+(isConfirmed?'post-confirmed':'post-unread'));
    const area=areaById(p.area);const kick=node('div','post-kicker');kick.append(node('span','post-chip',p.category),node('span','',area.label),node('span','',p.scope||'オンライン'),node('span','post-state '+(isConfirmed?'checked':'unchecked'),isConfirmed?'✓ 確認済み':'● 未確認'));card.append(kick);
-   card.append(node('h3','',p.title));card.append(node('p','',p.body));card.append(node('div','board-help','投稿者：'+(p.author||'住民')+(p.created_at?' ・ '+new Date(p.created_at).toLocaleDateString('ja-JP'):'')));
+   card.append(node('h3','',p.title));card.append(node('p','',p.body));
+   if(typeof p.image==='string'&&p.image.startsWith('data:image/jpeg;base64,')&&p.image.length<260000){
+    const photo=node('img','post-picture');photo.src=p.image;photo.alt='添付画像：'+p.title;photo.loading='lazy';
+    photo.onclick=()=>{const win=window.open('','_blank');if(!win){toast('画像を開けませんでした。');return}
+     win.document.title='掲示板の添付画像';win.document.body.style.cssText='background:#172b2a;margin:0;display:grid;min-height:100vh;place-items:center';
+     const large=win.document.createElement('img');large.src=p.image;large.alt=photo.alt;large.style.cssText='max-width:100vw;max-height:100vh;object-fit:contain';win.document.body.append(large);
+    };card.append(photo)
+   }card.append(node('div','board-help','投稿者：'+(p.author||'住民')+(p.created_at?' ・ '+new Date(p.created_at).toLocaleDateString('ja-JP'):'')));
    const buttons=node('div','post-actions');
    if(isConfirmed){buttons.append(node('span','confirm-done','✓ 確認しました'))}
    else {const confirmBtn=actionButton('🔔 内容を確認する',()=>{boardRead[p.id]=true;saveBoard();updateUnread();showBoard(boardTab);toast('✓ お知らせを確認しました。');});confirmBtn.classList.add('confirm-action');buttons.append(confirmBtn)}
@@ -692,12 +745,21 @@ function showCompose(root){const form=node('form','');const f=(label,ctrl)=>{con
  const category=selection('種類',['情報交換','イベント','教えて・教えます','募集','地域情報','作品紹介'].map(v=>[v,v]));
  const area=selection('関連エリア',boardAreas.map(a=>[a.id,a.label]));
  const scope=selection('開催・参加の形式',[['オンライン','オンライン完結'],['現地','現地開催'],['両方','オンライン・現地の両方']]);
+ let postImage=null;const pictureLabel=node('label','board-field','📷 画像を添付（任意・1枚）');
+ const pictureInput=node('input','');pictureInput.type='file';pictureInput.accept='image/*';pictureInput.style.cssText='width:100%;font-size:14px';
+ pictureLabel.append(pictureInput);const pictureStatus=node('div','board-help','写真は自動縮小してJPEGに変換します。');pictureLabel.append(pictureStatus);
+ const picturePreview=node('img','board-upload-preview');picturePreview.hidden=true;pictureLabel.append(picturePreview);
+ const clearPicture=actionButton('画像を外す',()=>{postImage=null;pictureInput.value='';picturePreview.hidden=true;pictureStatus.textContent='画像なし';});clearPicture.hidden=true;pictureLabel.append(clearPicture);
+ pictureInput.onchange=async()=>{const file=pictureInput.files?.[0];if(!file)return;postImage=null;pictureStatus.textContent='画像を準備中…';
+  try{postImage=await jpegFromFile(file,720,175000);picturePreview.src=postImage;picturePreview.hidden=false;clearPicture.hidden=false;pictureStatus.textContent='✅ 添付準備OK';}
+  catch(e){pictureInput.value='';picturePreview.hidden=true;clearPicture.hidden=true;pictureStatus.textContent='⚠️ '+e.message;}
+ };form.append(pictureLabel);
  form.append(node('p','board-help','この掲示板の投稿は開発チームのアクセスキーを持つ人にだけ共有されます。チーム内の誰でも削除できます。サーバー再起動で投稿が消える場合があります。'));
  const submit=node('button','board-submit','📣 共有掲示板に投稿する');submit.type='submit';submit.disabled=!boardOnline;
  if(!boardOnline)form.append(node('div','board-stat','共有サーバーに接続できるまで投稿できません。'));
  form.append(submit);
  form.onsubmit=async e=>{e.preventDefault();if(!boardOnline)return;const t=title.value.trim(),b=body.value.trim(),n=author.value.trim();if(!t||!b||!n)return;
-   submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken})});
+   if(pictureInput.files?.length&&!postImage){toast('画像の準備が終わっていません。');return}submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken,image:postImage})});
      if(!res.ok)throw Error(await res.text());const j=await res.json();boardOwned.push(j.post.id);boardRead[j.post.id]=true;boardAuthor=n;try{localStorage.setItem(BOARD_AUTHOR_KEY,n)}catch{}saveBoard();await refreshBoard();showBoard('all');toast('📣 投稿がほかの端末にも公開されました。');
    }catch(err){submit.disabled=false;submit.textContent='📣 共有掲示板に投稿する';toast('投稿できませんでした。接続状態を確認してください。');}
  };root.append(form)
