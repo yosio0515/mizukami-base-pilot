@@ -78,6 +78,14 @@
  #notice{top:calc(env(safe-area-inset-top) + 57px)!important;bottom:auto!important;max-width:calc(100vw - 26px)!important;font-size:13px!important;padding:9px 13px!important;z-index:25!important;}
  #notice.pet-celebrate{font-size:15px!important}
 }
+
+/* Cafe V1: compact indoor controls with room for the existing chat dock. */
+#cafeseats,#cafeorder{background:#fff3d5!important;color:#30594d!important}
+@media(max-width:680px){#homebar{left:8px;right:8px;transform:none;justify-content:space-around;gap:3px;flex-wrap:wrap;padding:7px}#homebar b{display:none}#homebar button{padding:9px 7px!important;font-size:11px!important}}
+.cafe-seat-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.cafe-seat-picker button{border-radius:13px;padding:13px 7px;background:#e5f0e6;color:#245b4c;font-weight:700}
+.cafe-seat-picker button:disabled{opacity:.45;cursor:not-allowed}
+.cafe-menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 14px;margin:7px 0;border-radius:12px;background:#edf4e6;color:#2b5a4e;font-weight:650}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
@@ -91,7 +99,7 @@
 <button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
 </div>
 <button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
 <form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
 <div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
@@ -521,7 +529,7 @@ function nearestAction(){if(scene!=='outdoor')return null;
  if(Math.hypot(player.x-(station.door.x+OFFSET.x),player.y-(station.door.y+OFFSET.y))<120)return{text:'🏛️ 駅舎を眺める',fn:()=>toast('レトロな中央駅です。駅前から電車に乗れます。')};
  return null;
 }
-function updateAction(){near=nearestAction();$('action').classList.toggle('visible',!!near);if(near)$('action').textContent=near.text}
+function updateAction(){if(scene==='interior'){near=mySeat?{text:'☕ 注文する',fn:showCafeOrder}:{text:'🪑 席に座る',fn:showCafeSeats};$('action').classList.add('visible');$('action').textContent=near.text;return}near=nearestAction();$('action').classList.toggle('visible',!!near);if(near)$('action').textContent=near.text}
 let toastTimer;function toast(msg,celebrate=false){const n=$('notice');n.classList.remove('pet-celebrate');n.textContent=msg;n.style.display='block';if(celebrate){void n.offsetWidth;n.classList.add('pet-celebrate')}clearTimeout(toastTimer);toastTimer=setTimeout(()=>{n.style.display='none';n.classList.remove('pet-celebrate')},celebrate?2500:3400)}
 
 function showFerrisRide(){
@@ -532,14 +540,45 @@ function showFerrisRide(){
   const b=document.createElement('button');b.textContent='景色を楽しむ ✓';b.className='board-submit';b.onclick=()=>{close();toast('🎡 ご乗車ありがとうございました！',true)};body.append(b);
  });
 }
-function enterCafe(){sendRealtime({type:'scene',scene:'cafe'});scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
-function exitCafe(){sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y+(vw<=680?35:-185);$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
+
+// Cafe V1: four shared seats, simple orders, and the village's first non-AI shopkeeper BOT.
+const CAFE_SEATS=[{id:'1',x:392,y:458,label:'窓側テーブル・左'},{id:'2',x:528,y:458,label:'窓側テーブル・右'},
+ {id:'3',x:652,y:473,label:'奥テーブル・左'},{id:'4',x:788,y:473,label:'奥テーブル・右'}];
+const CAFE_ITEMS={coffee:['☕','コーヒー'],latte:['🥛','カフェラテ'],tea:['🫖','紅茶'],cake:['🍰','ショートケーキ'],pudding:['🍮','プリン']};
+let cafeSeats={},mySeat=null,cafeBotLines=[],cafeBotSequence=0;
+function cafeSeatOf(id){return CAFE_SEATS.find(s=>s.id===id)}
+function cafeBotSay(message){if(scene!=='interior')return;const id='cafe-bot-'+(++cafeBotSequence);cafeBotLines.push({id,text:message,at:Date.now()});if(cafeBotLines.length>2)cafeBotLines.shift()}
+function updateCafeState(data){cafeSeats=data||{};const mine=Object.entries(cafeSeats).find(([,s])=>s.id===chatId);mySeat=mine?.[0]||null;
+ if(scene==='interior'&&mySeat){const s=cafeSeatOf(mySeat);if(s){player.x=s.x;player.y=s.y}}}
+function seatedPosition(id){const pair=Object.entries(cafeSeats).find(([,seat])=>seat.id===id);return pair?cafeSeatOf(pair[0]):null}
+function showCafeSeats(){if(scene!=='interior')return;modal('🪑 カフェの席','座席はオンラインで共有。空いている席を選んでください。',root=>{
+  const grid=document.createElement('div');grid.className='cafe-seat-picker';for(const s of CAFE_SEATS){const seat=cafeSeats[s.id],taken=seat&&seat.id!==chatId,b=document.createElement('button');b.textContent=(taken?'🔒 ':'🪑 ')+s.label+(taken?'（使用中）':mySeat===s.id?'（自分）':'');b.disabled=!!taken;b.onclick=()=>{sendRealtime({type:'cafe',action:'sit',seat:s.id});close();cafeBotSay('お席へどうぞ。ご注文も承ります ☕')};grid.append(b)}root.append(grid);
+  if(mySeat){const stand=document.createElement('button');stand.className='board-submit';stand.textContent='立ち上がる';stand.style.marginTop='12px';stand.onclick=()=>{sendRealtime({type:'cafe',action:'stand'});close()};root.append(stand)}
+})}
+function showCafeOrder(){if(scene!=='interior')return;if(!mySeat){toast('まず席に座ってください。');showCafeSeats();return}
+ modal('☕ ご注文をどうぞ','まちのカフェの店員BOTがご用意します。料金や在庫はまだありません。',root=>{
+ const list=document.createElement('div');list.className='cafe-menu';for(const [key,[emoji,label]] of Object.entries(CAFE_ITEMS)){let b=document.createElement('button');b.textContent=emoji+' '+label;b.onclick=()=>{sendRealtime({type:'cafe',action:'order',item:key});close()};list.append(b)}root.append(list);
+ const done=document.createElement('button');done.className='board-submit';done.textContent='食べ終わる・飲み終わる';done.onclick=()=>{sendRealtime({type:'cafe',action:'finish'});cafeBotSay('ありがとうございました。またどうぞ！');close()};root.append(done)
+ })}
+function paintCafeObjects(){
+ // Shopkeeper is a quiet NPC, not a real player nor a paid AI model.
+ g.save();ell(765,190,30,8,'#344f3b35');rr(735,115,60,68,15,'#9fc5b4','#f7eed8',3);ell(765,109,27,27,'#f5caa8');ell(756,106,2,2,'#473f39');ell(774,106,2,2,'#473f39');text('店員BOT',765,71,13,'#416157',600);g.restore();
+ for(const s of CAFE_SEATS){ell(s.x,s.y+20,30,13,'#b7a18e');rr(s.x-24,s.y+1,48,18,8,'#c99e73');}
+ for(const [seatId,occupant] of Object.entries(cafeSeats)){const seat=cafeSeatOf(seatId);if(!seat)continue;
+ const item=CAFE_ITEMS[occupant.item];if(item)text(item[0],seat.x,seat.y-54,32,'#5a463c');
+ }
+ const own=seatedPosition(chatId);if(own&&scene==='interior')avatar(own.x,own.y,'__me__');
+ const recent=cafeBotLines.filter(m=>Date.now()-m.at<4200).slice(-1)[0];if(recent){g.save();rr(720,27,340,49,16,'#ffffff','#b3d3c6',2);text(recent.text,890,57,15,'#285449',500);g.restore()}
+}
+$('cafeseats').onclick=showCafeSeats;$('cafeorder').onclick=showCafeOrder;
+function enterCafe(){mySeat=null;sendRealtime({type:'scene',scene:'cafe'});scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナーデモ':'店内：席を選んで注文できます';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。');cafeBotSay('いらっしゃいませ！ お好きな席へどうぞ ☕')}
+function exitCafe(){if(mySeat)sendRealtime({type:'cafe',action:'stand'});mySeat=null;sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y+(vw<=680?35:-185);$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
 const roomW=1100,roomH=840;function room(){g.fillStyle='#d7c6ad';g.fillRect(0,0,roomW,roomH);for(let i=0;i<roomW;i+=90)for(let j=0;j<roomH;j+=74){g.fillStyle=(i/90+j/74)%2?'#eedbbc':'#e7d1af';g.fillRect(i+3,j+3,85,68)}
 rr(45,55,roomW-90,roomH-115,18,'#f9eddb','#ba9e75',13);for(let y=85;y<roomH-85;y+=70){line([[75,y],[roomW-75,y]],'#e3cfb2',2)}
 rr(68,85,125,250,12,'#d19b6c','#926d50',6);rr(83,105,95,220,4,'#775641');for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(92+i*13,117+j*68,9,51,2,['#bf694d','#e4b665','#7c9890'][j]);
 rr(890,83,145,250,12,'#c89a6f','#966747',5);rr(907,100,111,213,5,'#b2d7d1');text('CAFE',960,160,26,'#47675a',900);rr(400,110,310,110,12,'#9b7453','#f6e3b6',9);rr(445,130,210,62,6,'#f2d69d');text('☕ COFFEE & BOOKS',550,165,21,'#735440',800);
 rr(440,735,215,80,10,'#b3c6a9');rr(475,745,145,65,10,'#e0e7d3');text('出入口',547,780,18,'#456453',700);
-for(const f of furniture)paintFurniture(f);avatar(540,620);paintChatParticipants();
+for(const f of furniture)paintFurniture(f);paintCafeObjects();if(!mySeat)avatar(540,620);paintChatParticipants();
 if(edit){g.strokeStyle='#5ca788';g.lineWidth=4;g.setLineDash([14,7]);g.strokeRect(80,82,940,640);g.setLineDash([]);text('家具をドラッグして配置変更 · 保存は自動',550,45,22,'#386a56')}
 }
 function paintFurniture(f){let {x,y}=f;ell(x,y+25,65,22,'#56422b30');if(f.type==='table'){rr(x-56,y-25,112,55,27,'#b18c6b','#6a6f59',6);ell(x,y-12,18,8,'#f7f0da');text('☕',x,y-14,26)}else if(f.type==='sofa'){rr(x-90,y-48,180,88,18,'#789c92','#f7e6d0',9);rr(x-85,y-48,170,31,13,'#a9c9b4');rr(x-73,y-8,70,27,6,'#eac39f');rr(x+4,y-8,70,27,6,'#eac39f')}else{rr(x-17,y-10,34,40,5,'#bf8061');ell(x,y-42,43,45,'#77b484');ell(x+10,y-65,26,28,'#99cc8b')}}
@@ -610,9 +649,12 @@ function connectVillageChat(){
  try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
  chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'});publishMyAvatar()};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,newResident(p));cacheAvatar(p.id,p.avatar)}}}
+  if(msg.type==='welcome'){chatId=msg.id;updateCafeState(msg.cafe_seats);otherResidents.clear();sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,newResident(p));cacheAvatar(p.id,p.avatar)}}}
   else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,newResident(msg));cacheAvatar(msg.id,msg.avatar)}
   else if(msg.type==='leave'){otherResidents.delete(msg.id);avatarImages.delete(msg.id)}
+  else if(msg.type==='cafe_state'){updateCafeState(msg.seats)}
+  else if(msg.type==='cafe_bot'){if(msg.id===chatId)cafeBotSay(msg.text)}
+  else if(msg.type==='cafe_error'){toast(msg.message||'座席を確保できませんでした')}
   else if(msg.type==='move'){let p=otherResidents.get(msg.id);if(p){p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h;p.scene=msg.scene||p.scene}}
   else if(msg.type==='tram'){let p=otherResidents.get(msg.id);if(p){p.riding=!!msg.riding;p.tram_id=msg.tram_id||null;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
   else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
@@ -670,8 +712,9 @@ function paintDOMChatBubbles(){
    entries.reverse().forEach(({m,mine,peer},stack)=>{
      const id=k+'_'+m.at+'_'+m.text;
      const rp=mine?null:residentPosition(peer);
-     const x=mine?(scene==='outdoor'?player.x:540):(scene==='outdoor'?rp.x:540);
-     const y=mine?(scene==='outdoor'?(tramPassenger?player.y-60:player.y):620):(scene==='outdoor'?rp.y:620);
+     const seat=scene==='interior'?(mine?(mySeat?cafeSeatOf(mySeat):null):seatedPosition(m.id)):null;
+     const x=mine?(scene==='outdoor'?player.x:(seat?.x??540)):(scene==='outdoor'?rp.x:(seat?.x??540));
+     const y=mine?(scene==='outdoor'?(tramPassenger?player.y-60:player.y):(seat?.y??620)):(scene==='outdoor'?rp.y:(seat?.y??620));
      const sx=vw/2+(x-camera.x)*zoom;
      // Stable, subtle horizontal sway: never randomize every animation frame.
      let bubbleSeed=0;
@@ -700,7 +743,7 @@ function paintDOMChatBubbles(){
 function paintChatParticipants(){
  // Draw distant residents only when the websocket knows them; names remain hidden by default.
  for(const [id,p] of otherResidents){if((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')){
- const pos=residentPosition(p);const x=scene==='outdoor'?pos.x:540,y=scene==='outdoor'?pos.y:620;avatar(x,y,id)
+ const pos=residentPosition(p);const seated=scene==='interior'?seatedPosition(id):null;const x=scene==='outdoor'?pos.x:(seated?.x??540),y=scene==='outdoor'?pos.y:(seated?.y??620);avatar(x,y,id)
  }}
 
 }
@@ -712,7 +755,7 @@ function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(con
    if(scene!=='outdoor'||Math.hypot(player.x-s.x,player.y-(s.y+55))>280){waitingForTramAt=null}
    else{const arriving=trams.find(t=>t.wait>0&&t.stop===idx);if(arriving)boardLocalTram(arriving)}
  }
- petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y+(vw<=680?35:-185)-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
+ petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y+(vw<=680?35:-185)-camera.y)*Math.min(1,dt*7)}else{camera.x+=((mySeat?player.x:550)-camera.x)*Math.min(1,dt*6);camera.y+=((mySeat?player.y:440)-camera.y)*Math.min(1,dt*6)};
  chatHeartbeat(dt);smoothResidents(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
 function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
 $('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
