@@ -649,10 +649,15 @@ function paintDOMChatBubbles(){
      const x=mine?(scene==='outdoor'?player.x:540):(scene==='outdoor'?peer.x:540);
      const y=mine?(scene==='outdoor'?player.y:620):(scene==='outdoor'?peer.y:620);
      const sx=vw/2+(x-camera.x)*zoom;
-     const sy=vh/2+(y-camera.y)*zoom-(68*zoom)-(stack*91);
+     // Stable, subtle horizontal sway: never randomize every animation frame.
+     let bubbleSeed=0;
+     for(let i=0;i<id.length;i++)bubbleSeed=((bubbleSeed*31)+id.charCodeAt(i))|0;
+     const sways=[0,-20,16,-11,23,-16];
+     const sway=stack===0?0:sways[(Math.abs(bubbleSeed)+stack)%sways.length];
+     const sy=vh/2+(y-camera.y)*zoom-(60*zoom)-(stack*67);
      if(!mine&&(sx<12||sx>vw-12||sy<70||sy>vh-110))return;
-     const xx=Math.min(vw-95,Math.max(95,sx));
-     const yy=Math.min(vh-220,Math.max(105,sy));
+     const xx=Math.min(vw-72,Math.max(72,sx+sway));
+     const yy=Math.min(vh-195,Math.max(90,sy));
      let elem=displayedChatNodes.get(id);
      if(!elem){
        elem=document.createElement('div');elem.className='chat-bubble'+(mine?' mine':'');
@@ -930,5 +935,30 @@ for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);t
     from {opacity:0;translate:0 -7px;}
     to {opacity:1;translate:0 0;}
   }
+}
+
+/* Team V2: quieter conversation bubbles; white paper, lighter text, gentle stagger. */
+.chat-bubble, .chat-bubble.mine {
+  max-width:min(232px,72vw);
+  min-width:64px;
+  padding:7px 11px;
+  border-radius:13px;
+  border:1.5px solid #b6d1c4;
+  background:#fff;
+  color:#29463f;
+  font-size:14px;
+  font-weight:500;
+  line-height:1.4;
+  box-shadow:0 3px 12px #24483b30;
+}
+.chat-bubble.mine {border-color:#b6d1c4;background:#fff}
+.chat-bubble:after,.chat-bubble.mine:after {
+  background:#fff;
+  border-color:#b6d1c4;
+  width:10px;height:10px;bottom:-7px;left:calc(50% - 5px);
+}
+.chat-bubble.old {opacity:.94}
+@media(max-width:680px){
+  .chat-bubble,.chat-bubble.mine {font-size:13px;padding:7px 10px;max-width:min(216px,73vw)}
 }
 </style></body></html>
