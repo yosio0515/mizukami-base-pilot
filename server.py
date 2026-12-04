@@ -278,24 +278,43 @@ async def ws_handler(request):
                     if other['scene']==room[player_id]['scene'] and not other['ws'].closed:
                         await other['ws'].send_str(packet)
 
-            elif kind == 'fish' and now - last_fish >= 2.6:
-                # Client mini-game success request; server picks species/size, SSR weight strictly zero.
-                p=room[player_id]
-                if not is_team_v2 or p['scene']!='outdoor' or p.get('riding'):
-                    continue
-                xx,yy=p['x']*WORLD_W,p['y']*WORLD_H
-                if not (7050<xx<7690 and abs(yy-1050)<175):
-                    continue
-                last_fish=now
-                if random.random()<.12:
-                    f=random.choice(FISH_TRASH)
-                    result={'kind':'trash','id':f['id'],'name':f['name']}
+            elif kind == 'fish':
+                # Validate reported pier position instead of silently ignoring stale server positions.
+                # In this team-only prototype the client reports its latest local position on catch.
+                p = room[player_id]
+                error = None
+                if not is_team_v2 or p['scene'] != 'outdoor' or p.get('riding'):
+                    error = '屋外の釣り場から参加してください。'
+                elif now - last_fish < 2.6:
+                    error = '少し時間を空けて、もう一度お試しください。'
                 else:
-                    candidates=[f for f in FISH_SPECIES if f['star']<5 and f['weight']>0]
-                    f=random.choices(candidates,weights=[v['weight'] for v in candidates],k=1)[0]
-                    size=round(random.uniform(f['min'],f['max']),1)
-                    result={'kind':'fish','id':f['id'],'name':f['name'],'size':size,'star':f['star']}
-                await send_all({'type':'fish_result','id':player_id,**result})
+                    try:
+                        x, y = float(data['x']), float(data['y'])
+                        if not (math.isfinite(x) and math.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
+                            raise ValueError('position out of bounds')
+                    except (KeyError, TypeError, ValueError):
+                        error = '釣り場の位置情報を読み取れません。'
+                    else:
+                        xx, yy = x * WORLD_W, y * WORLD_H
+                        if not (7090 < xx < 7640 and abs(yy - 1050) < 135):
+                            error = '大桟橋の釣り場から釣ってください。'
+                        else:
+                            p['x'], p['y'] = x, y
+                            last_movement = now
+                            await send_all({'type':'move','id':player_id,'x':x,'y':y,'scene':'outdoor'})
+                if error is not None:
+                    await ws.send_json({'type':'fish_error','id':player_id,'message':error})
+                    continue
+                last_fish = now
+                if random.random() < .12:
+                    f = random.choice(FISH_TRASH)
+                    result = {'kind':'trash','id':f['id'],'name':f['name']}
+                else:
+                    candidates = [f for f in FISH_SPECIES if f['star'] < 5 and f['weight'] > 0]
+                    f = random.choices(candidates, weights=[v['weight'] for v in candidates], k=1)[0]
+                    size = round(random.uniform(f['min'], f['max']), 1)
+                    result = {'kind':'fish','id':f['id'],'name':f['name'],'size':size,'star':f['star']}
+                await ws.send_json({'type':'fish_result','id':player_id,**result})
             elif kind == 'home' and room[player_id]['scene']=='outdoor' and not room[player_id]['riding'] and now - last_home >= .6:
                 pos = data.get('pos')
                 if pos is not None:
