@@ -86,11 +86,41 @@
 .cafe-seat-picker button{border-radius:13px;padding:13px 7px;background:#e5f0e6;color:#245b4c;font-weight:700}
 .cafe-seat-picker button:disabled{opacity:.45;cursor:not-allowed}
 .cafe-menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 14px;margin:7px 0;border-radius:12px;background:#edf4e6;color:#2b5a4e;font-weight:650}
+
+/* Pier fishing overlay: fixed relative to viewport, separate from camera and dock. */
+#fishpanel[hidden],#fishcelebrate[hidden]{display:none!important}
+#fishpanel{position:fixed;z-index:66;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
+.fish-head{display:flex;justify-content:space-between;align-items:center;gap:7px}.fish-head button{background:#e6eee4;border-radius:9px;padding:7px;color:#315e50;font-weight:700}
+#fish-instruction{text-align:center;font-size:14px;font-weight:700;margin:13px 0}.fish-label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin:11px 0 5px}
+.fish-meter{height:24px;border-radius:14px;display:flex;position:relative;overflow:visible;border:2px solid #fff;box-shadow:0 1px 5px #516b5270}.fish-cold{width:25%;background:#8dc6df;border-radius:10px 0 0 10px}.fish-good{width:50%;background:#89c98a}.fish-danger{width:25%;background:#e88877;border-radius:0 10px 10px 0}#fish-marker{position:absolute;z-index:1;top:-6px;bottom:-6px;width:4px;background:#163b36;border:1px solid white;border-radius:5px;transform:translateX(-50%)}
+.fish-progress{background:#e2eade;border-radius:10px;overflow:hidden;height:10px}.fish-progress span{display:block;height:100%;width:0;background:#4eaa91;transition:width .12s linear}
+#fish-press{display:block;width:100%;min-height:61px;margin:14px 0 8px;border-radius:15px;background:#f4ca74;color:#244941;font-size:16px;font-weight:800;touch-action:none;-webkit-touch-callout:none;user-select:none}#fish-press:disabled{opacity:.6}#fishpanel small{display:block;text-align:center;color:#71867b;font-size:11px}
+body.fishing-active #action,body.fishing-active #pad{display:none!important}
+#fishcelebrate{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:#163d35bc;padding:20px;cursor:pointer;touch-action:manipulation}
+.fish-joy{width:min(400px,95vw);text-align:center;background:linear-gradient(160deg,#fff5d2,#fffef2 65%,#e0f4e6);padding:27px 15px;border:4px solid #fff;border-radius:27px;box-shadow:0 0 40px #fff0a7a0;animation:fishJoy .5s cubic-bezier(.2,1.7,.4,1) both}
+.fish-joy h2{font-size:29px;color:#b56a25;margin:0 0 7px}.fish-joy h3{font-size:23px;margin:9px 0;color:#315947}#fish-result-icon{font-size:82px;filter:drop-shadow(0 7px 5px #568e6c55)}#fish-result-size{font-size:32px;color:#ae5e31}#fish-result-grade{color:#9b7531;font-weight:800}.fish-joy small{color:#668075}.fish-spark{font-size:24px;color:#f0ad3a;animation:fishSpark 1.3s ease-in-out infinite alternate}
+@keyframes fishJoy{from{opacity:0;transform:scale(.72) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}@keyframes fishSpark{from{transform:scale(.9);opacity:.65}to{transform:scale(1.15);opacity:1}}
+.fish-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.fish-tile{background:#f1f5ec;border:1px solid #d4e5d8;border-radius:12px;padding:9px;display:flex;align-items:center;gap:8px;min-width:0}.fish-tile b{font-size:12px}.fish-tile small{display:block;font-size:10px;color:#758477;word-wrap:break-word}.fish-icon{font-size:29px;flex:0 0 35px}.fish-icon.silhouette{filter:brightness(0);opacity:.37}
+@media(max-width:680px){#fishpanel{bottom:calc(86px + env(safe-area-inset-bottom));padding:13px}#fish-press{min-height:65px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.fish-joy,.fish-spark{animation:none}}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
 <div id="hint" class="pill">地面をタップして歩く · WASDでも移動</div>
 <div id="notice"></div><button id="action"></button>
+
+<div id="fishpanel" hidden role="dialog" aria-label="釣りゲーム">
+ <div class="fish-head"><b>🎣 大桟橋の魚釣り</b><button id="fish-exit" type="button">× やめる</button></div>
+ <p id="fish-instruction">アタリを待とう</p>
+ <div class="fish-label">引き寄せ <span id="fish-tension">39%</span></div>
+ <div class="fish-meter"><div class="fish-cold"></div><div class="fish-good"></div><div class="fish-danger"></div><i id="fish-marker"></i></div>
+ <div class="fish-label">釣り上げまで</div><div class="fish-progress"><span id="fish-fill"></span></div>
+ <button id="fish-press" type="button">ウキが沈んだらタップ！</button>
+ <small>3〜4回タップ → 緑の範囲を長押しで維持。押しすぎると糸が切れます。</small>
+</div>
+<div id="fishcelebrate" hidden tabindex="0" role="button" aria-label="釣果を閉じる">
+ <div class="fish-joy" aria-live="polite"><div class="fish-spark">✦ ✧ ✨ ✦</div><h2 id="fish-result-title"></h2><div id="fish-result-icon"></div><h3 id="fish-result-species"></h3><strong id="fish-result-size"></strong><p id="fish-result-grade"></p><small>タップ／クリックで閉じる</small></div>
+</div>
 <div id="mobile-shade"></div>
 <div id="mobile-dock" aria-label="スマホ用メニュー">
 <button type="button" id="mobile-map"><span class="mi">🗺️</span>MAP</button>
@@ -99,7 +129,7 @@
 <button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
 </div>
 <button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
 <form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
 <div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
@@ -160,6 +190,8 @@
 (()=>{'use strict';
 const cv=document.getElementById('world'),g=cv.getContext('2d');const $=x=>document.getElementById(x);const TAU=2*Math.PI;
 const world={w:7800,h:4800};const OFFSET={x:2600,y:1500};const pedestrianSpeed=190;let vw=innerWidth,vh=innerHeight,dpr=1,zoom=.78,scene='outdoor',edit=false,gameTime=0,last=performance.now(),tramPassenger=false,camera={x:3900,y:2500},routeTarget=null,routePath=[],keys=new Set(),dragFurniture=null,pad={x:0,y:0,active:false},near=null,tramStopId=-1;
+const FISH_SPECIES=[{"id":"aji","name":"アジ","icon":"🐟","star":1,"min":12,"max":42},{"id":"iwashi","name":"イワシ","icon":"🐟","star":1,"min":8,"max":28},{"id":"saba","name":"サバ","icon":"🐟","star":1,"min":20,"max":55},{"id":"kisu","name":"キス","icon":"🐟","star":1,"min":10,"max":32},{"id":"haze","name":"ハゼ","icon":"🐟","star":1,"min":8,"max":28},{"id":"mebaru","name":"メバル","icon":"🐠","star":2,"min":14,"max":38},{"id":"kasago","name":"カサゴ","icon":"🐠","star":2,"min":12,"max":45},{"id":"karei","name":"カレイ","icon":"🐟","star":2,"min":22,"max":65},{"id":"tachiuo","name":"タチウオ","icon":"🐟","star":2,"min":60,"max":145},{"id":"fugu","name":"フグ","icon":"🐡","star":2,"min":14,"max":55},{"id":"suzuki","name":"スズキ","icon":"🐟","star":3,"min":35,"max":100},{"id":"madai","name":"マダイ","icon":"🐠","star":3,"min":28,"max":100},{"id":"hirame","name":"ヒラメ","icon":"🐟","star":3,"min":30,"max":110},{"id":"buri","name":"ブリ","icon":"🐟","star":3,"min":45,"max":140},{"id":"katsuo","name":"カツオ","icon":"🐟","star":3,"min":35,"max":95},{"id":"maguro","name":"マグロ","icon":"🐟","star":4,"min":80,"max":250},{"id":"manta","name":"マンタ","icon":"🐟","star":4,"min":130,"max":370},{"id":"coelacanth","name":"シーラカンス","icon":"🐟","star":5,"min":100,"max":220},{"id":"whaleshark","name":"ジンベエザメ","icon":"🦈","star":5,"min":450,"max":1100},{"id":"otter","name":"ラッコ","icon":"🦦","star":5,"min":65,"max":125}];
+const FISH_TRASH=[{"id":"boot","name":"長靴","icon":"🥾"},{"id":"can","name":"空き缶","icon":"🥫"},{"id":"bottle","name":"ペットボトル","icon":"🧴"},{"id":"seaweed","name":"からまった海藻","icon":"🌿"},{"id":"tire","name":"古タイヤ","icon":"🛞"}];
 const player={x:3940,y:2710,r:17};const fountain={x:1310,y:860};const cafe={x:1695,y:605,w:320,h:250,door:{x:1695,y:783}};const station={x:840,y:605,w:355,h:265,door:{x:845,y:794}};const stations=[{name:'工業',x:1120,y:1320},{name:'商業',x:3670,y:1050},{name:'観光名所',x:6460,y:1450},{name:'自然・レジャー',x:6730,y:3680},{name:'イベント広場',x:3920,y:4020},{name:'交通・物流',x:1050,y:3630},{name:'セントラル広場',x:3680,y:3040}];
 const trackControl=[[1050,2000],[980,1150],[1980,720],[3640,660],[5330,790],[6820,1440],[6990,2900],[6660,3820],[5280,4230],[3800,4320],[2200,4100],[960,3670],[870,2650],[1850,2300],[2680,2650],[3650,3190],[4720,2830],[5340,2150],[4640,1390],[3300,1390],[2210,1810]];
 const trees=[[480,360,1],[565,300,1],[650,370,2],[2020,355,1],[2125,370,2],[2240,450,1],[2240,710,1],[2190,1230,1],[2040,1370,1],[1840,1380,2],[520,1310,2],[660,1400,1],[820,1310,1],[960,1440,2],[1460,1450,1],[890,400,2],[1760,280,1],[1430,240,2],[1160,245,1],[1040,460,2]];
@@ -522,7 +554,7 @@ function nearestAction(){if(scene!=='outdoor')return null;
    }};
  }
  if(Math.hypot(player.x-4070,player.y-3860)<155)return{text:'🎡 観覧車に乗る',fn:()=>showFerrisRide()};
- if(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<125)return{text:'🌊 大桟橋から海を眺める',fn:()=>toast('潮風が気持ちいいですね。遠くには船が見えます。')};
+ if(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<125)return{text:'🎣 大桟橋で釣りをする',fn:fishStart};
  if(Math.hypot(player.x-3990,player.y-2155)<180)return{text:'🕰️ 時計塔を見る',fn:()=>toast('セントラルの時計塔。街の待ち合わせ場所です。')};
  const pet=petNear(player.x,player.y,118);if(pet)return{text:'🐾 '+pet.name+'をなでる',fn:()=>petInteract(pet)};
  if(Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<125)return{text:'☕ カフェに入る',fn:()=>enterCafe()};
@@ -660,6 +692,7 @@ function connectVillageChat(){
   else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
   else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
+  else if(msg.type==='fish_result'){if(msg.id===chatId)fishReceive(msg)}
   else if(msg.type==='chat'){if(msg.id!==chatId)rememberChat(msg.id,msg.text)};
  };
  chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();setTimeout(connectVillageChat,Math.min(25000,3000*Math.min(++chatRetry,8)))};
@@ -914,6 +947,86 @@ function showCompose(root){const form=node('form','');const f=(label,ctrl)=>{con
  };root.append(form)
 }
 $('board').onclick=async()=>{if(await ensureTeamKey())await refreshBoard();showBoard('all')};updateUnread();if(teamKey)refreshBoard();setInterval(()=>{if(teamKey)refreshBoard(false)},15000);
+
+
+// Fishing V1: local mini-game, server-authoritative species and size, device-local collection.
+const FISH_BOOK_KEY='online_village_fishbook_v1';
+let fishBook={};try{fishBook=JSON.parse(localStorage.getItem(FISH_BOOK_KEY)||'{}')||{}}catch{}
+let fishing=null,fishRAF=0,fishPending=false,fishGear={rod:'basic',bait:'basic'};
+function fishSave(){try{localStorage.setItem(FISH_BOOK_KEY,JSON.stringify(fishBook))}catch{toast('図鑑を保存できませんでした')}}
+function fishItem(id){return FISH_SPECIES.find(f=>f.id===id)||FISH_TRASH.find(f=>f.id===id)}
+function fishBookOpen(){
+ const caught=FISH_SPECIES.filter(f=>fishBook[f.id]).length;
+ modal('🎣 釣り図鑑',`発見 ${caught}/20種。未発見はシルエットです。☆5は現在入手できません。`,root=>{
+  const note=document.createElement('p');note.textContent='装備：ふつうの竿／ふつうの餌（上位装備の配布方法は未定）。記録はこの端末に保存されます。';root.append(note);
+  const g=document.createElement('div');g.className='fish-collection';
+  FISH_SPECIES.forEach(f=>{const rec=fishBook[f.id],c=document.createElement('div');c.className='fish-tile'+(rec?' known':'');
+   const icon=document.createElement('span');icon.className='fish-icon'+(rec?'':' silhouette');icon.textContent=f.icon;c.append(icon);
+   const d=document.createElement('div');const name=document.createElement('b');name.textContent=rec?f.name:'？？？？';d.append(name);
+   const meta=document.createElement('small');meta.textContent='★'.repeat(f.star)+'☆'.repeat(5-f.star)+(rec?` ／ 最大 ${rec.best}cm ／ ${rec.count}匹`:f.star===5?' ／ 未解放':' ／ 未発見');d.append(meta);c.append(d);g.append(c);
+  });root.append(g);
+  const heading=document.createElement('h3');heading.textContent='🗑️ ゴミの収集';root.append(heading);
+  const t=document.createElement('div');t.className='fish-collection';FISH_TRASH.forEach(f=>{const rec=fishBook[f.id],p=document.createElement('div');p.className='fish-tile';p.textContent=rec?`${f.icon} ${f.name} ×${rec.count}`:'❔ 未発見';t.append(p)});root.append(t);
+ });
+}
+function fishStart(){if(scene!=='outdoor'||tramPassenger||!(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<135)){toast('大桟橋の釣り場に移動してください');return}
+ if(fishing)return;fishPending=false;
+ fishing={phase:'bite',taps:0,need:3+Math.floor(Math.random()*2),tension:39,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
+ const p=$('fishpanel');p.hidden=false;document.body.classList.add('fishing-active');$('fish-exit').focus({preventScroll:true});
+ $('fish-press').textContent='ウキが沈んだらタップ！';$('fish-press').disabled=false;
+ fishTick(performance.now());
+}
+function fishStop(){fishing=null;cancelAnimationFrame(fishRAF);fishRAF=0;$('fishpanel').hidden=true;document.body.classList.remove('fishing-active');}
+function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.max(0,(now-s.last)/1000));s.last=now;
+ if(s.phase==='bite'){
+  const ready=now>=s.biteAt;s.ready=ready;$('fish-instruction').textContent=ready?'🎯 HIT！ いまだ！':'🌊 ウキを見てアタリを待とう';$('fish-press').textContent=ready?'🎣 アワセる！':'ウキが沈んだらタップ！';
+  if(ready&&now-s.biteAt>2400){$('fish-instruction').textContent='逃げられた！';setTimeout(fishStop,800);s.phase='lost'}
+ }else if(s.phase==='tap'){
+  $('fish-instruction').textContent=`🐟 魚を引き寄せよう ${s.taps}/${s.need}回`;
+  $('fish-press').textContent='リールを巻く（タップ）';
+ }else if(s.phase==='hold'){
+  // Hold raises tension and advances reel; releasing lets the line cool down.
+  const surge=Math.sin(now/370)*7+Math.sin(now/127)*3;
+  s.tension=Math.max(0,Math.min(100,s.tension+(s.hold?29:-23)*dt+surge*dt));
+  if(s.hold&&s.tension>=25&&s.tension<=75)s.progress=Math.min(100,s.progress+29*dt);
+  if(s.hold&&s.tension>88){s.phase='lost';$('fish-instruction').textContent='💥 糸が切れた！';setTimeout(fishStop,1100)}
+  else if(s.progress>=100){s.phase='pending';fishPending=true;$('fish-instruction').textContent='🎉 釣り上げ成功！結果を受信中…';$('fish-press').disabled=true;
+   if(chatState==='online'){sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});setTimeout(()=>sendRealtime({type:'fish',gear:fishGear}),180);setTimeout(()=>{if(fishPending){fishPending=false;fishStop();toast('釣果の受信に失敗しました。もう一度お試しください。')}},6500);}
+   else{setTimeout(()=>fishReceive(fishOfflineResult()),400)}
+  }else $('fish-instruction').textContent='緑を保つ！ 押すと張り、離すと緩む';
+  $('fish-press').textContent=s.hold?'長押し中：離すと緩む':'長押しして引く';
+ }
+ $('fish-fill').style.width=s.progress+'%';$('fish-marker').style.left=s.tension+'%';$('fish-tension').textContent=Math.round(s.tension)+'%';
+ if(fishing===s)fishRAF=requestAnimationFrame(fishTick);
+}
+function fishTap(){const s=fishing;if(!s)return;
+ if(s.phase==='bite'){if(s.ready){s.phase='tap';s.taps=0;$('fish-press').textContent='リールを巻く（タップ）'}else{toast('もう少し待って、ウキが沈んだら！')}}
+ else if(s.phase==='tap'){s.taps++;s.progress=s.taps/s.need*28;if(s.taps>=s.need){s.phase='hold';s.progress=28;s.tension=43;$('fish-press').textContent='長押しで引く';}}
+}
+const fp=$('fish-press');
+fp.addEventListener('pointerdown',e=>{if(!fishing)return;e.preventDefault();fp.setPointerCapture(e.pointerId);if(fishing.phase==='hold')fishing.hold=true;else fishTap()});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])fp.addEventListener(ev,()=>{if(fishing)fishing.hold=false});
+fp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(fishing?.phase==='hold')fishing.hold=true;else fishTap()}});
+fp.addEventListener('keyup',e=>{if((e.key===' '||e.key==='Enter')&&fishing){e.preventDefault();fishing.hold=false}});
+$('fish-exit').onclick=fishStop;
+function fishOfflineResult(){const f=FISH_SPECIES[Math.floor(Math.random()*15)];const size=+(f.min+Math.random()*(f.max-f.min)).toFixed(1);return {id:f.id,kind:'fish',size,name:f.name,star:f.star,offline:true}}
+function fishReceive(data){if(!fishPending||!data||!data.id)return;fishPending=false;fishStop();
+ const f=fishItem(data.id);if(!f)return;
+ const rec=fishBook[f.id]||{best:0,count:0};rec.count++;if(data.size)rec.best=Math.max(rec.best,Number(data.size));fishBook[f.id]=rec;fishSave();
+ const isTrash=data.kind==='trash';const ratio=isTrash?0:Number(data.size)/f.max;
+ let title=isTrash?'🗑️ ゴミが釣れた！':ratio>=.94?'🏆 超大物！！':ratio>=.80?'✨ 大物！！':'🎉 やった！釣れた！';
+ const c=$('fishcelebrate');$('fish-result-title').textContent=title;
+ $('fish-result-icon').textContent=f.icon;
+ $('fish-result-species').textContent=f.name;
+ $('fish-result-size').textContent=isTrash?'海をきれいにしよう！':`${Number(data.size).toFixed(1)} cm`;
+ $('fish-result-grade').textContent=isTrash?'ゴミも図鑑に記録！':'★'.repeat(f.star)+'☆'.repeat(5-f.star)+(rec.count===1?'  NEW！':'');
+ c.hidden=false;clearTimeout(fishCelebrateTimer);fishCelebrateTimer=setTimeout(fishCelebrationClose,6500);
+}
+let fishCelebrateTimer=0;
+function fishCelebrationClose(){clearTimeout(fishCelebrateTimer);$('fishcelebrate').hidden=true}
+$('fishcelebrate').addEventListener('click',fishCelebrationClose);
+$('fishcelebrate').addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' '){fishCelebrationClose();e.preventDefault()}});
+$('fishbook').onclick=fishBookOpen;
 
 $('help').onclick=()=>modal('遊び方','新しい7エリア、時計塔、観覧車、大桟橋を独立オブジェクトで描いたPLAYABLE 11試遊版です。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・海・池を迂回して歩く。大桟橋の板張りは先端まで通行できます。WASD・矢印キーでも移動可能。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
 let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
