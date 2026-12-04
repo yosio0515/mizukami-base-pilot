@@ -38,13 +38,55 @@
 .post-picture{display:block;width:min(100%,480px);max-height:320px;object-fit:contain;background:#eff2eb;border-radius:12px;margin:10px 0;cursor:zoom-in}
 .board-upload-preview{max-width:180px;max-height:145px;object-fit:contain;display:block;border-radius:10px;margin-top:8px}
 #avatarfile,#boardfile{display:none}
+
+/* Mobile UI A: keep the town visible; reveal composer only on demand. */
+#mobile-dock,#mobile-chat-toggle,#mobile-chat-close,#mobile-shade{display:none}
+@media(max-width:680px){
+  body{overscroll-behavior:none;-webkit-touch-callout:none}
+  #world{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  #brand{top:calc(env(safe-area-inset-top) + 8px);left:10px;padding:7px 11px;border-radius:30px;z-index:6}
+  #brand b{font-size:12px}#brand small{display:none}
+  #hint{display:none!important}
+  #mobile-dock{display:flex;position:fixed;z-index:24;bottom:calc(9px + env(safe-area-inset-bottom));left:10px;right:10px;align-items:center;justify-content:space-around;gap:5px;background:#214b48ef;border:1px solid #ffffff70;border-radius:22px;padding:7px;box-shadow:0 7px 26px #183f3899}
+  #mobile-dock button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:4px 2px;background:#fffdf3;color:#28554a;border-radius:15px;font-size:10px;font-weight:800}
+  #mobile-dock button .mi{font-size:23px;line-height:1.1}
+  #mobile-dock button .count{position:absolute;top:-3px;right:calc(50% - 25px);border-radius:14px;background:#d55e52;color:white;min-width:17px;padding:1px 4px;font-size:10px}
+  #mobile-chat-toggle{display:grid;place-items:center;position:fixed;right:13px;bottom:calc(82px + env(safe-area-inset-bottom));width:55px;height:55px;z-index:23;border-radius:50%;border:2px solid #fffdf2;background:#ffdf9d;color:#244e44;font-size:25px;box-shadow:0 6px 20px #173e3c88}
+  #pad{left:14px;bottom:calc(90px + env(safe-area-inset-bottom));width:78px;height:78px;opacity:.7;z-index:4}#pad-knob{left:19px;top:19px}
+  #toolbar{display:none;position:fixed;z-index:27!important;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:none;transform:none;max-height:55dvh;overflow-y:auto;overflow-x:hidden;flex-wrap:wrap;justify-content:stretch;gap:7px;padding:13px;border-radius:21px;background:#234e47f5}
+  #toolbar.mobile-menu-open{display:flex}
+  #toolbar button{flex:1 1 calc(50% - 8px);font-size:13px;white-space:normal;min-height:43px}
+  #mobile-shade{display:none;position:fixed;inset:0;background:#102b2960;z-index:26}
+  body.mobile-menu-open #mobile-shade{display:block}
+  #chatbar{display:none!important;position:fixed;left:8px;right:8px;top:auto;bottom:calc(var(--keyboard-bottom, 0px) + 9px + env(safe-area-inset-bottom));width:auto;transform:none;z-index:60!important;padding:10px 8px 8px;flex-wrap:wrap;gap:7px;background:#194a47fa;border-radius:18px}
+  body.mobile-chat-open #chatbar{display:flex!important}
+  #mobile-chat-close{display:block;flex:0 0 38px;align-self:center;border-radius:10px;background:#fff1da;color:#315c4e;padding:7px;font-size:20px}
+  #chatstate{position:static;order:-1;flex:1 1 calc(100% - 48px);padding:5px 7px;line-height:1.2}
+  #chatname{flex:0 0 72px;width:72px}#chatmessage{flex:1 1 100px}#sendchat{flex:0 0 auto}
+  body.mobile-chat-open #mobile-chat-toggle{display:none}
+  body.mobile-chat-open #mobile-dock,body.mobile-chat-open #pad{display:none}
+  #notice{bottom:calc(153px + env(safe-area-inset-bottom));font-size:13px;max-width:84vw;padding:8px 12px;z-index:22}
+  #action{bottom:calc(154px + env(safe-area-inset-bottom));z-index:21;font-size:13px;padding:10px 16px}
+  #homebar{max-width:calc(100vw - 18px);top:calc(env(safe-area-inset-top) + 47px);z-index:9}
+  #homebar b{font-size:11px}#homebar button{padding:7px;font-size:11px}
+  #modal{z-index:70!important;align-items:flex-end!important;padding:0!important}
+  #modal .panel{width:100vw!important;max-width:none!important;max-height:calc(90dvh - env(safe-area-inset-top))!important;border-radius:22px 22px 0 0!important;padding:18px 16px calc(20px + env(safe-area-inset-bottom))!important}
+}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
 <div id="hint" class="pill">地面をタップして歩く · WASDでも移動</div>
 <div id="notice"></div><button id="action"></button>
+<div id="mobile-shade"></div>
+<div id="mobile-dock" aria-label="スマホ用メニュー">
+<button type="button" id="mobile-map"><span class="mi">🗺️</span>MAP</button>
+<button type="button" id="mobile-board"><span class="mi">📣</span>掲示板<span id="mobile-unread" class="count" hidden>0</span></button>
+<button type="button" id="mobile-tram"><span class="mi">🚋</span>電車</button>
+<button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
+</div>
+<button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
 <div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
-<form id="chatbar" autocomplete="off"><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
+<form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
 <div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
 /* Send handler intentionally separate from game engine so errors elsewhere cannot disable chat. */
@@ -777,4 +819,47 @@ const padEl=$('pad'),knob=$('pad-knob');function setPad(e){let r=padEl.getBoundi
 padEl.addEventListener('pointerdown',e=>{pad.active=true;padEl.setPointerCapture(e.pointerId);setPad(e)});padEl.addEventListener('pointermove',e=>{if(pad.active)setPad(e)});for(const evt of ['pointerup','pointercancel'])padEl.addEventListener(evt,()=>{pad.active=false;pad.x=pad.y=0;knob.style.transform='' });
 for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);toast('ようこそ！新しい街を歩いてみましょう。MAPから大桟橋へも移動できます。')
 })();
-</script></body></html>
+</script>
+<script>
+/* Mobile UI controller (no changes to shared chat, map, board or websocket logic). */
+(()=>{
+  const small=()=>matchMedia('(max-width:680px)').matches;
+  const el=id=>document.getElementById(id);
+  const closeMenu=()=>{document.body.classList.remove('mobile-menu-open');el('toolbar').classList.remove('mobile-menu-open');el('mobile-menu').setAttribute('aria-expanded','false')};
+  const closeChat=()=>{document.body.classList.remove('mobile-chat-open');el('chatmessage').blur();document.documentElement.style.setProperty('--keyboard-bottom','0px')};
+  function openChat(){if(!small())return;closeMenu();document.body.classList.add('mobile-chat-open');el('chatmessage').focus({preventScroll:true});syncKeyboard()}
+  function syncKeyboard(){
+    if(!small())return;
+    const vv=window.visualViewport;
+    const h=vv?Math.max(0,window.innerHeight-(vv.height+vv.offsetTop)):0;
+    document.documentElement.style.setProperty('--keyboard-bottom',Math.round(h)+'px');
+  }
+  el('mobile-chat-toggle').addEventListener('click',openChat);
+  el('mobile-chat-close').addEventListener('click',closeChat);
+  el('mobile-map').addEventListener('click',()=>el('map').click());
+  el('mobile-board').addEventListener('click',()=>el('board').click());
+  el('mobile-tram').addEventListener('click',()=>el('tram').click());
+  el('mobile-menu').addEventListener('click',()=>{
+    if(!small())return;
+    const open=!document.body.classList.contains('mobile-menu-open');
+    closeChat();document.body.classList.toggle('mobile-menu-open',open);
+    el('toolbar').classList.toggle('mobile-menu-open',open);
+    el('mobile-menu').setAttribute('aria-expanded',String(open));
+  });
+  el('mobile-shade').addEventListener('click',closeMenu);
+  el('toolbar').addEventListener('click',e=>{if(e.target.closest('button'))closeMenu()});
+  // Send handler emits the existing event; close the composer after it has sent.
+  window.addEventListener('village-chat15-send',()=>{if(small())closeChat()});
+  // Reuse the existing unread counter without changing board logic.
+  const original=el('unread'),mobile=el('mobile-unread');
+  const syncUnread=()=>{mobile.textContent=original.textContent;mobile.hidden=original.hidden||!Number(original.textContent)};
+  new MutationObserver(syncUnread).observe(original,{attributes:true,childList:true,characterData:true,subtree:true});syncUnread();
+  window.visualViewport?.addEventListener('resize',syncKeyboard);
+  window.visualViewport?.addEventListener('scroll',syncKeyboard);
+  addEventListener('resize',()=>{if(!small()){closeMenu();closeChat()}else syncKeyboard()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();closeChat()}});
+  // Disable selection menu only on canvas; keep board text and chat editable.
+  el('world').addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script>
+</body></html>
