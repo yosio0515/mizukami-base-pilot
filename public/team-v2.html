@@ -1072,6 +1072,7 @@ function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.m
   $('fish-press').textContent=s.hold?'長押し中：離すと緩む':'長押しして引く';
  }
  $('fish-fill').style.width=s.progress+'%';$('fish-marker').style.left=s.tension+'%';$('fish-tension').textContent=Math.round(s.tension)+'%';
+ paintFishScene(s,now);
  if(fishing===s)fishRAF=requestAnimationFrame(fishTick);
 }
 function fishTap(){const s=fishing;if(!s)return;
