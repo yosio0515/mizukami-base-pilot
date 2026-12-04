@@ -72,6 +72,12 @@
   #modal{z-index:70!important;align-items:flex-end!important;padding:0!important}
   #modal .panel{width:100vw!important;max-width:none!important;max-height:calc(90dvh - env(safe-area-inset-top))!important;border-radius:22px 22px 0 0!important;padding:18px 16px calc(20px + env(safe-area-inset-bottom))!important}
 }
+
+/* Mobile UI B: keep notices away from the avatar, chat controls and dock. */
+@media(max-width:680px){
+ #notice{top:calc(env(safe-area-inset-top) + 57px)!important;bottom:auto!important;max-width:calc(100vw - 26px)!important;font-size:13px!important;padding:9px 13px!important;z-index:25!important;}
+ #notice.pet-celebrate{font-size:15px!important}
+}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
@@ -269,12 +275,37 @@ function nextStopFor(tram){const index=stopOrder.indexOf(tram.stop);return stopO
 const trams=[{id:1,u:stopUs[6],dir:1,speed:330,wait:3,stop:6,x:0,y:0,angle:0},
              {id:2,u:stopUs[2],dir:-1,speed:330,wait:3,stop:2,x:0,y:0,angle:0}];
 let boardedTram=null,waitingForTramAt=null;
-function advanceTram(tram,dt){if(tram.wait>0){tram.wait=Math.max(0,tram.wait-dt)}else{
- const next=nextStopFor(tram);
- const dist=(tram.dir===1?(stopUs[next]-tram.u+1)%1:(tram.u-stopUs[next]+1)%1)*length;
- if(dist<4){tram.u=stopUs[next];tram.stop=next;tram.wait=4.7}
- else tram.u=(tram.u+tram.dir*Math.min(tram.speed*dt,dist/2)/length+1)%1;
- }let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;}
+// Both browsers use the same UTC-derived phase. Joining later never resets the trams.
+// This timetable is deliberately client-deterministic so the current backend needs no changes.
+const TRAM_DWELL_SECONDS=5;
+function tramStopDistance(from,to,dir){
+ return ((dir===1?(stopUs[to]-stopUs[from]+1):(stopUs[from]-stopUs[to]+1))%1)*length;
+}
+function timedTram(tram,nowSeconds){
+ const order=stopOrder,initial=tram.id===1?6:2,start=order.indexOf(initial),dir=tram.dir;
+ const route=[];let total=0;
+ for(let i=0;i<order.length;i++){
+  const stop=order[(start+i*dir+order.length*2)%order.length];
+  const next=order[(start+(i+1)*dir+order.length*3)%order.length];
+  const meters=tramStopDistance(stop,next,dir),drive=meters/tram.speed;
+  route.push({stop,next,drive,meters});total+=TRAM_DWELL_SECONDS+drive;
+ }
+ // All users receive the same tram position even when they enter the village at different times.
+ let phase=((nowSeconds%total)+total)%total;
+ for(const leg of route){
+  if(phase<TRAM_DWELL_SECONDS){
+   tram.stop=leg.stop;tram.wait=TRAM_DWELL_SECONDS-phase;tram.u=stopUs[leg.stop];break;
+  }
+  phase-=TRAM_DWELL_SECONDS;
+  if(phase<leg.drive){
+   tram.stop=leg.stop;tram.wait=0;
+   tram.u=(stopUs[leg.stop]+dir*(phase*tram.speed/length)+1)%1;break;
+  }
+  phase-=leg.drive;
+ }
+ const pos=railAt(tram.u);tram.x=pos.x;tram.y=pos.y;tram.angle=pos.angle;
+}
+function advanceTram(tram,dt){timedTram(tram,Date.now()/1000)}
 function paintRails(){line(rail,'#5e685f',30);line(rail,'#e7dfc9',25);line(rail,'#ad9379',14);line(rail,'#e4e4df',3);for(let i=0;i<rail.length;i+=5){let p=rail[i],q=rail[(i+1)%rail.length],a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2;line([[p[0]-Math.cos(a)*11,p[1]-Math.sin(a)*11],[p[0]+Math.cos(a)*11,p[1]+Math.sin(a)*11]],'#745c4b',6)}for(let s of stations){let u=closestRail(s.x,s.y),p=railAt(u);ell(p.x,p.y+10,59,24,'#53664c44');ell(p.x,p.y,55,19,'#f6ecc9');ell(p.x,p.y,41,14,'#fff9dd');g.save();g.translate(p.x,p.y);g.rotate(p.angle);line([[-33,-4],[33,-4]],'#fff6df',5);g.restore()}}
 function paintTram(tram){let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;g.save();g.translate(p.x,p.y);g.rotate(Math.cos(p.angle)<0?p.angle+Math.PI:p.angle);ell(0,17,72,17,'#273e3a4c');rr(-61,-26,122,48,14,'#983f2b','#fff6e0',5);rr(-57,-34,114,44,12,'#eacb8b','#80573f',4);rr(-44,-29,23,24,3,'#9dcfdb');rr(-13,-29,28,24,3,'#9dcfdb');rr(25,-29,21,24,3,'#9dcfdb');rr(-57,11,114,8,2,'#cc674c');for(let x of [-45,45])ell(x,21,8,8,'#343e40');rr(-61,-6,6,10,2,'#ffe9ad');rr(55,-7,7,10,2,'#fff6cb');g.restore()}
 function flowerBed(x,y,scale=1){g.save();g.translate(x,y);g.scale(scale,scale);ell(0,0,62,32,'#719a62');ell(0,-7,58,25,'#8ab977');for(let i=0;i<13;i++){let a=i*2.4,r=9+Math.sqrt(i)*12;ell(Math.cos(a)*r,Math.sin(a)*r*.4-10,5,5,['#f9cf89','#f7a4b4','#fff3d7'][i%3])}g.restore()}
@@ -455,7 +486,7 @@ function move(dt){let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('
  else if(routeTarget){routeTarget=null;routePath=[];toast('通路が見つからず停止しました。別の場所を指定してください。')}}}
 function boardLocalTram(t){
  tramPassenger=true;boardedTram=t;waitingForTramAt=null;routeTarget=null;routePath=[];
- player.x=t.x;player.y=t.y;toast('🚋 ご乗車ありがとうございます。次の停留所までおくつろぎください。');
+ player.x=t.x;player.y=t.y;sendRealtime({type:'tram',action:'board',tram_id:t.id,x:player.x/world.w,y:player.y/world.h});toast('🚋 ご乗車ありがとうございます。次の停留所までおくつろぎください。');
 }
 function nearestAction(){if(scene!=='outdoor')return null;
  if(tramPassenger&&boardedTram){const t=boardedTram;
@@ -463,6 +494,7 @@ function nearestAction(){if(scene!=='outdoor')return null;
      tramPassenger=false;boardedTram=null;waitingForTramAt=null;
      const target=stations[t.stop];player.x=target.x;player.y=target.y+60;
      if(solid(player.x,player.y)){player.x=t.x+60;player.y=t.y+90}
+     sendRealtime({type:'tram',action:'leave',x:player.x/world.w,y:player.y/world.h});
      toast('ご利用ありがとうございました。またのご乗車をお待ちしています。')}};
    return null;
  }
@@ -501,7 +533,7 @@ function showFerrisRide(){
  });
 }
 function enterCafe(){sendRealtime({type:'scene',scene:'cafe'});scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
-function exitCafe(){sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y-185;$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
+function exitCafe(){sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y+(vw<=680?35:-185);$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
 const roomW=1100,roomH=840;function room(){g.fillStyle='#d7c6ad';g.fillRect(0,0,roomW,roomH);for(let i=0;i<roomW;i+=90)for(let j=0;j<roomH;j+=74){g.fillStyle=(i/90+j/74)%2?'#eedbbc':'#e7d1af';g.fillRect(i+3,j+3,85,68)}
 rr(45,55,roomW-90,roomH-115,18,'#f9eddb','#ba9e75',13);for(let y=85;y<roomH-85;y+=70){line([[75,y],[roomW-75,y]],'#e3cfb2',2)}
 rr(68,85,125,250,12,'#d19b6c','#926d50',6);rr(83,105,95,220,4,'#775641');for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(92+i*13,117+j*68,9,51,2,['#bf694d','#e4b665','#7c9890'][j]);
@@ -557,10 +589,11 @@ function connectVillageChat(){
  try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
  chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'});publishMyAvatar()};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者'});cacheAvatar(p.id,p.avatar)}}}
-  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者'});cacheAvatar(msg.id,msg.avatar)}
+  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者',riding:!!p.riding,tram_id:p.tram_id||null});cacheAvatar(p.id,p.avatar)}}}
+  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者',riding:!!msg.riding,tram_id:msg.tram_id||null});cacheAvatar(msg.id,msg.avatar)}
   else if(msg.type==='leave'){otherResidents.delete(msg.id);avatarImages.delete(msg.id)}
   else if(msg.type==='move'){let p=otherResidents.get(msg.id);if(p){p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h;p.scene=msg.scene||p.scene}}
+  else if(msg.type==='tram'){let p=otherResidents.get(msg.id);if(p){p.riding=!!msg.riding;p.tram_id=msg.tram_id||null;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
   else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
   else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
@@ -636,7 +669,8 @@ function paintDOMChatBubbles(){
 function paintChatParticipants(){
  // Draw distant residents only when the websocket knows them; names remain hidden by default.
  for(const [id,p] of otherResidents){if((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')){
- const x=scene==='outdoor'?p.x:540,y=scene==='outdoor'?p.y:620;avatar(x,y,id)
+ const train=p.riding?trams.find(t=>t.id===p.tram_id):null;
+ const x=scene==='outdoor'?(train?train.x:p.x):540,y=scene==='outdoor'?(train?train.y-60:p.y):620;avatar(x,y,id)
  }}
 
 }
@@ -648,7 +682,7 @@ function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(con
    if(scene!=='outdoor'||Math.hypot(player.x-s.x,player.y-(s.y+55))>280){waitingForTramAt=null}
    else{const arriving=trams.find(t=>t.wait>0&&t.stop===idx);if(arriving)boardLocalTram(arriving)}
  }
- petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y-185-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
+ petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y+(vw<=680?35:-185)-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
  chatHeartbeat(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
 function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
 $('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
