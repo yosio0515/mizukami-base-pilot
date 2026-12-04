@@ -89,7 +89,7 @@
 
 /* Pier fishing overlay: fixed relative to viewport, separate from camera and dock. */
 #fishpanel[hidden],#fishcelebrate[hidden]{display:none!important}
-#fishpanel{position:fixed;z-index:66;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
+#fishpanel{position:fixed;z-index:66;right:20px;left:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(370px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
 .fish-head{display:flex;justify-content:space-between;align-items:center;gap:7px}.fish-head button{background:#e6eee4;border-radius:9px;padding:7px;color:#315e50;font-weight:700}
 #fish-instruction{text-align:center;font-size:14px;font-weight:700;margin:13px 0}.fish-label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin:11px 0 5px}
 .fish-meter{height:24px;border-radius:14px;display:flex;position:relative;overflow:visible;border:2px solid #fff;box-shadow:0 1px 5px #516b5270}.fish-cold{width:25%;background:#8dc6df;border-radius:10px 0 0 10px}.fish-good{width:50%;background:#89c98a}.fish-danger{width:25%;background:#e88877;border-radius:0 10px 10px 0}#fish-marker{position:absolute;z-index:1;top:-6px;bottom:-6px;width:4px;background:#163b36;border:1px solid white;border-radius:5px;transform:translateX(-50%)}
@@ -101,7 +101,7 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
 .fish-joy h2{font-size:29px;color:#b56a25;margin:0 0 7px}.fish-joy h3{font-size:23px;margin:9px 0;color:#315947}#fish-result-icon{font-size:82px;filter:drop-shadow(0 7px 5px #568e6c55)}#fish-result-size{font-size:32px;color:#ae5e31}#fish-result-grade{color:#9b7531;font-weight:800}.fish-joy small{color:#668075}.fish-spark{font-size:24px;color:#f0ad3a;animation:fishSpark 1.3s ease-in-out infinite alternate}
 @keyframes fishJoy{from{opacity:0;transform:scale(.72) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}@keyframes fishSpark{from{transform:scale(.9);opacity:.65}to{transform:scale(1.15);opacity:1}}
 .fish-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.fish-tile{background:#f1f5ec;border:1px solid #d4e5d8;border-radius:12px;padding:9px;display:flex;align-items:center;gap:8px;min-width:0}.fish-tile b{font-size:12px}.fish-tile small{display:block;font-size:10px;color:#758477;word-wrap:break-word}.fish-icon{font-size:29px;flex:0 0 35px}.fish-icon.silhouette{filter:brightness(0);opacity:.37}
-@media(max-width:680px){#fishpanel{bottom:calc(86px + env(safe-area-inset-bottom));padding:13px}#fish-press{min-height:65px;font-size:15px}}
+@media(max-width:680px){#fishpanel{left:50%;right:auto;top:auto;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 26px);max-height:60dvh;padding:13px}#fish-press{min-height:65px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){.fish-joy,.fish-spark{animation:none}}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
@@ -116,7 +116,7 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
  <div class="fish-meter"><div class="fish-cold"></div><div class="fish-good"></div><div class="fish-danger"></div><i id="fish-marker"></i></div>
  <div class="fish-label">釣り上げまで</div><div class="fish-progress"><span id="fish-fill"></span></div>
  <button id="fish-press" type="button">ウキが沈んだらタップ！</button>
- <small>3〜4回タップ → 緑の範囲を長押しで維持。押しすぎると糸が切れます。</small>
+ <small>最初のHITで1回タップ → 緑の範囲を長押しで維持。押しすぎると糸が切れます。</small>
 </div>
 <div id="fishcelebrate" hidden tabindex="0" role="button" aria-label="釣果を閉じる">
  <div class="fish-joy" aria-live="polite"><div class="fish-spark">✦ ✧ ✨ ✦</div><h2 id="fish-result-title"></h2><div id="fish-result-icon"></div><h3 id="fish-result-species"></h3><strong id="fish-result-size"></strong><p id="fish-result-grade"></p><small>タップ／クリックで閉じる</small></div>
@@ -692,7 +692,8 @@ function connectVillageChat(){
   else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
   else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
-  else if(msg.type==='fish_result'){if(msg.id===chatId)fishReceive(msg)}
+   else if(msg.type==='fish_result'){if(msg.id===chatId)fishReceive(msg)}
+  else if(msg.type==='fish_error'){if(msg.id===chatId&&fishPending){fishPending=false;fishStop();toast('釣り上げ失敗：'+(msg.message||'場所と接続状態を確認してください'))}}
   else if(msg.type==='chat'){if(msg.id!==chatId)rememberChat(msg.id,msg.text)};
  };
  chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();setTimeout(connectVillageChat,Math.min(25000,3000*Math.min(++chatRetry,8)))};
@@ -971,7 +972,7 @@ function fishBookOpen(){
 }
 function fishStart(){if(scene!=='outdoor'||tramPassenger||!(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<135)){toast('大桟橋の釣り場に移動してください');return}
  if(fishing)return;fishPending=false;
- fishing={phase:'bite',taps:0,need:3+Math.floor(Math.random()*2),tension:39,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
+ fishing={phase:'bite',tension:43,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
  const p=$('fishpanel');p.hidden=false;document.body.classList.add('fishing-active');$('fish-exit').focus({preventScroll:true});
  $('fish-press').textContent='ウキが沈んだらタップ！';$('fish-press').disabled=false;
  fishTick(performance.now());
@@ -981,17 +982,19 @@ function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.m
  if(s.phase==='bite'){
   const ready=now>=s.biteAt;s.ready=ready;$('fish-instruction').textContent=ready?'🎯 HIT！ いまだ！':'🌊 ウキを見てアタリを待とう';$('fish-press').textContent=ready?'🎣 アワセる！':'ウキが沈んだらタップ！';
   if(ready&&now-s.biteAt>2400){$('fish-instruction').textContent='逃げられた！';setTimeout(fishStop,800);s.phase='lost'}
- }else if(s.phase==='tap'){
-  $('fish-instruction').textContent=`🐟 魚を引き寄せよう ${s.taps}/${s.need}回`;
-  $('fish-press').textContent='リールを巻く（タップ）';
- }else if(s.phase==='hold'){
+ }/* 連打操作は廃止 */else if(s.phase==='hold'){
   // Hold raises tension and advances reel; releasing lets the line cool down.
   const surge=Math.sin(now/370)*7+Math.sin(now/127)*3;
   s.tension=Math.max(0,Math.min(100,s.tension+(s.hold?29:-23)*dt+surge*dt));
   if(s.hold&&s.tension>=25&&s.tension<=75)s.progress=Math.min(100,s.progress+29*dt);
   if(s.hold&&s.tension>88){s.phase='lost';$('fish-instruction').textContent='💥 糸が切れた！';setTimeout(fishStop,1100)}
   else if(s.progress>=100){s.phase='pending';fishPending=true;$('fish-instruction').textContent='🎉 釣り上げ成功！結果を受信中…';$('fish-press').disabled=true;
-   if(chatState==='online'){sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});setTimeout(()=>sendRealtime({type:'fish',gear:fishGear}),180);setTimeout(()=>{if(fishPending){fishPending=false;fishStop();toast('釣果の受信に失敗しました。もう一度お試しください。')}},6500);}
+    if(chatState==='online'){
+      // The server must validate the actual pier position included with this catch,
+      // rather than a possibly stale movement position (old positions were silently rejected).
+      sendRealtime({type:'fish',gear:fishGear,x:player.x/world.w,y:player.y/world.h});
+      setTimeout(()=>{if(fishPending){fishPending=false;fishStop();toast('釣果の応答がありません。通信状態を確認してもう一度お試しください。')}},6500);
+    }
    else{setTimeout(()=>fishReceive(fishOfflineResult()),400)}
   }else $('fish-instruction').textContent='緑を保つ！ 押すと張り、離すと緩む';
   $('fish-press').textContent=s.hold?'長押し中：離すと緩む':'長押しして引く';
@@ -1000,8 +1003,7 @@ function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.m
  if(fishing===s)fishRAF=requestAnimationFrame(fishTick);
 }
 function fishTap(){const s=fishing;if(!s)return;
- if(s.phase==='bite'){if(s.ready){s.phase='tap';s.taps=0;$('fish-press').textContent='リールを巻く（タップ）'}else{toast('もう少し待って、ウキが沈んだら！')}}
- else if(s.phase==='tap'){s.taps++;s.progress=s.taps/s.need*28;if(s.taps>=s.need){s.phase='hold';s.progress=28;s.tension=43;$('fish-press').textContent='長押しで引く';}}
+  if(s.phase==='bite'){if(s.ready){s.phase='hold';s.progress=0;s.tension=43;$('fish-press').textContent='長押しで引く';$('fish-instruction').textContent='🎯 HIT！ 長押しで引き寄せよう！'}else{toast('もう少し待って、ウキが沈んだら！')}}
 }
 const fp=$('fish-press');
 fp.addEventListener('pointerdown',e=>{if(!fishing)return;e.preventDefault();fp.setPointerCapture(e.pointerId);if(fishing.phase==='hold')fishing.hold=true;else fishTap()});
