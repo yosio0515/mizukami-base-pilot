@@ -103,6 +103,10 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
 .fish-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.fish-tile{background:#f1f5ec;border:1px solid #d4e5d8;border-radius:12px;padding:9px;display:flex;align-items:center;gap:8px;min-width:0}.fish-tile b{font-size:12px}.fish-tile small{display:block;font-size:10px;color:#758477;word-wrap:break-word}.fish-icon{font-size:29px;flex:0 0 35px}.fish-icon.silhouette{filter:brightness(0);opacity:.37}
 @media(max-width:680px){#fishpanel{left:50%;right:auto;top:auto;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 26px);max-height:60dvh;padding:13px}#fish-press{min-height:65px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){.fish-joy,.fish-spark{animation:none}}
+
+/* Fishing animation: hand-drawn water and fish. No images or audio assets required. */
+#fish-scene{display:block;width:100%;height:auto;aspect-ratio:32/13;margin:10px auto 5px;border-radius:14px;box-shadow:inset 0 0 0 1px #ffffff90;background:#74c5dd;pointer-events:none}
+@media(max-width:680px){#fish-scene{max-height:145px;object-fit:contain}#fish-instruction{margin:7px 0!important}}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
@@ -111,7 +115,8 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
 
 <div id="fishpanel" hidden role="dialog" aria-label="釣りゲーム">
  <div class="fish-head"><b>🎣 大桟橋の魚釣り</b><button id="fish-exit" type="button">× やめる</button></div>
- <p id="fish-instruction">アタリを待とう</p>
+ <canvas id="fish-scene" width="640" height="260" role="img" aria-label="釣りの様子。水面のウキと水中で暴れる魚のアニメーション"></canvas>
+ <p id="fish-instruction" aria-live="polite">アタリを待とう</p>
  <div class="fish-label">引き寄せ <span id="fish-tension">39%</span></div>
  <div class="fish-meter"><div class="fish-cold"></div><div class="fish-good"></div><div class="fish-danger"></div><i id="fish-marker"></i></div>
  <div class="fish-label">釣り上げまで</div><div class="fish-progress"><span id="fish-fill"></span></div>
@@ -970,6 +975,57 @@ function fishBookOpen(){
   const t=document.createElement('div');t.className='fish-collection';FISH_TRASH.forEach(f=>{const rec=fishBook[f.id],p=document.createElement('div');p.className='fish-tile';p.textContent=rec?`${f.icon} ${f.name} ×${rec.count}`:'❔ 未発見';t.append(p)});root.append(t);
  });
 }
+ // Animated fishing scene: animated bobber, line, fish resistance, ripples and splashes.
+ const fishScene=$('fish-scene'), fishCtx=fishScene.getContext('2d');
+ function paintFishScene(s,now){
+  const c=fishCtx,W=640,H=260,t=now*.001;
+  const hold=s.phase==='hold', ready=s.phase==='bite'&&s.ready;
+  const isLost=s.phase==='lost', isPending=s.phase==='pending';
+  const tension=s.tension||43,progress=s.progress||0;
+  c.clearRect(0,0,W,H);
+  const sky=c.createLinearGradient(0,0,0,75);sky.addColorStop(0,'#a9e4f0');sky.addColorStop(1,'#d7f6ec');c.fillStyle=sky;c.fillRect(0,0,W,73);
+  const sea=c.createLinearGradient(0,70,0,H);sea.addColorStop(0,'#59c6dd');sea.addColorStop(.55,'#2389bd');sea.addColorStop(1,'#12568d');c.fillStyle=sea;c.fillRect(0,67,W,H-67);
+  c.fillStyle='#fff9df';c.fillRect(0,60,W,8);
+  for(let i=0;i<13;i++){
+   const x=(i*97+t*(12+i%3*3))%(W+90)-40,y=80+(i*41)%155;
+   c.globalAlpha=.17+(i%4)*.075;c.strokeStyle='#e3fcff';c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+16,y-3,x+31,y);c.stroke();
+  }c.globalAlpha=1;
+  // Reel rod comes in from upper right and bends more under high tension.
+  const rodTipX=445+(hold?Math.sin(t*9)*5:0),rodTipY=12+(hold?tension*.11:0);
+  c.lineCap='round';c.lineWidth=6;c.strokeStyle='#b58c60';c.beginPath();c.moveTo(W+13,-30);c.quadraticCurveTo(530,-13,rodTipX,rodTipY);c.stroke();
+  c.lineWidth=2;c.strokeStyle='#fbebbc';c.beginPath();c.moveTo(W+13,-30);c.quadraticCurveTo(530,-17,rodTipX,rodTipY);c.stroke();
+  let fx=365,fy=191;
+  if(hold){fx=365-progress*1.15+Math.sin(t*11)*24;fy=181+Math.sin(t*7)*14-(progress*.18)}
+  else if(isPending){fx=245;fy=100}
+  else if(isLost){fx=440;fy=235}
+  else {fx=315+Math.sin(t*.9)*32;fy=187+Math.sin(t*2)*7}
+  // Before hook: a visible orange bobber floating on the water.
+  const bx=308+Math.sin(t*2.2)*4,by=ready?103+Math.sin(t*16)*7:67+Math.sin(t*2.2)*3;
+  const endX=hold||isLost||isPending?fx+24:bx,endY=hold||isLost||isPending?fy-4:by;
+  c.beginPath();c.lineWidth=2;c.strokeStyle=tension>86&&hold?'#ff7072':'#f8f2dd';c.moveTo(rodTipX,rodTipY);c.quadraticCurveTo(370,83,endX,endY);c.stroke();
+  if(!hold&&!isLost&&!isPending){
+   c.save();c.translate(bx,by);c.fillStyle='#25373e';c.beginPath();c.ellipse(0,5,9,17,0,0,Math.PI*2);c.fill();
+   c.fillStyle='#ed7b32';c.fillRect(-8,-9,16,10);c.fillStyle='#ffeb9c';c.fillRect(-7,0,14,5);c.restore();
+  }
+  // The fish silhouette reflects tension and reel progress, with tail motion and bubbles.
+  c.save();c.translate(fx,fy);c.rotate((hold?Math.sin(t*8)*.16:Math.sin(t*2)*.07)-(isPending?.45:0));
+  const dir=hold&&Math.sin(t*5)<0?-1:1;c.scale(dir,1);
+  c.fillStyle=hold?'#214c83':'#235d83';c.beginPath();c.ellipse(0,0,50,23,0,0,Math.PI*2);c.fill();
+  const tail=27+Math.sin(t*(hold?13:5))*10;
+  c.beginPath();c.moveTo(-40,0);c.lineTo(-79,-tail);c.lineTo(-74,tail);c.closePath();c.fill();
+  c.fillStyle='#2d79a2';c.beginPath();c.moveTo(-12,-15);c.lineTo(-35,-34);c.lineTo(20,-19);c.closePath();c.fill();
+  c.fillStyle='#f5ffff';c.beginPath();c.arc(35,-5,4,0,Math.PI*2);c.fill();c.fillStyle='#213d4c';c.beginPath();c.arc(36,-5,2,0,Math.PI*2);c.fill();c.restore();
+  for(let i=0;i<4;i++){const u=(t*(hold?47:19)+i*67)%125;c.globalAlpha=1-u/155;c.strokeStyle='#c1f5ff';c.lineWidth=2;c.beginPath();c.arc(fx-75+i*20,fy-u,2+i%3,0,Math.PI*2);c.stroke()}c.globalAlpha=1;
+  // Splashes communicate the bite clearly, without replacing the actual input button.
+  if(ready||isPending){const splash=isPending?1:.65;for(let i=0;i<7;i++){
+   const a=Math.PI*1.09+i*Math.PI*.115,rr=25+Math.sin(t*18+i)*10;
+   c.strokeStyle=i%2?'#fff8db':'#e4fcff';c.lineWidth=3;c.beginPath();c.moveTo(bx+Math.cos(a)*rr*splash,91+Math.sin(a)*rr*splash);c.lineTo(bx+Math.cos(a)*(rr+13)*splash,91+Math.sin(a)*(rr+13)*splash);c.stroke();
+  }}
+  if(ready){c.fillStyle='#fff6e3';c.strokeStyle='#294d67';c.lineWidth=3;c.font='900 52px system-ui';c.textAlign='center';c.strokeText('HIT!',W/2,49);c.fillText('HIT!',W/2,49)}
+  else if(isPending){c.fillStyle='#fffbe4';c.font='800 27px system-ui';c.textAlign='center';c.fillText('釣り上げ成功！',W/2,47)}
+  else if(isLost){c.fillStyle='#fffbe4';c.font='800 27px system-ui';c.textAlign='center';c.fillText('逃げられた…',W/2,47)}
+  else if(hold){c.textAlign='left';c.font='700 18px system-ui';c.fillStyle='#fffef0';c.fillText(tension>82?'⚠ 糸が切れそう！':'魚が暴れている！',16,106)}
+ }
 function fishStart(){if(scene!=='outdoor'||tramPassenger||!(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<135)){toast('大桟橋の釣り場に移動してください');return}
  if(fishing)return;fishPending=false;fishRequestSeq++;
  fishing={phase:'bite',tension:43,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
