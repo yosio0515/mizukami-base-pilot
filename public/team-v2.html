@@ -440,8 +440,8 @@ function showFerrisRide(){
   const b=document.createElement('button');b.textContent='景色を楽しむ ✓';b.className='board-submit';b.onclick=()=>{close();toast('🎡 ご乗車ありがとうございました！',true)};body.append(b);
  });
 }
-function enterCafe(){scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
-function exitCafe(){scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y-185;$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
+function enterCafe(){sendRealtime({type:'scene',scene:'cafe'});scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
+function exitCafe(){sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y-185;$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
 const roomW=1100,roomH=840;function room(){g.fillStyle='#d7c6ad';g.fillRect(0,0,roomW,roomH);for(let i=0;i<roomW;i+=90)for(let j=0;j<roomH;j+=74){g.fillStyle=(i/90+j/74)%2?'#eedbbc':'#e7d1af';g.fillRect(i+3,j+3,85,68)}
 rr(45,55,roomW-90,roomH-115,18,'#f9eddb','#ba9e75',13);for(let y=85;y<roomH-85;y+=70){line([[75,y],[roomW-75,y]],'#e3cfb2',2)}
 rr(68,85,125,250,12,'#d19b6c','#926d50',6);rr(83,105,95,220,4,'#775641');for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(92+i*13,117+j*68,9,51,2,['#bf694d','#e4b665','#7c9890'][j]);
@@ -467,7 +467,7 @@ function connectVillageChat(){
  if(!/^https?:$/.test(location.protocol)){chatStatus('offline');return;}
  chatStatus('connecting');
  const proto=location.protocol==='https:'?'wss:':'ws:';
- try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=main');}catch{chatStatus('offline');return}
+ try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
  chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'})};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
   if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId)otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者'})}}
@@ -493,7 +493,7 @@ window.addEventListener('village-chat15-send',e=>{
 chatNameEl.addEventListener('change',()=>{const n=chatNameEl.value.trim().slice(0,16)||'参加者';try{localStorage.setItem('online_village_chat_name',n)}catch{};sendRealtime({type:'name',name:n})});
 function chatHeartbeat(dt){chatPosClock+=dt;if(chatPosClock<.13)return;chatPosClock=0;if(chatState!=='online'||!chatId)return;
  // Old server has its own collision map; movements rejected by that map may appear delayed to other people.
- if(scene==='outdoor'&&!tramPassenger)sendRealtime({type:'move',x:Math.max(0,Math.min(1,player.x/world.w)),y:Math.max(0,Math.min(1,player.y/world.h))});
+ if(scene==='outdoor')sendRealtime({type:'move',x:Math.max(0,Math.min(1,player.x/world.w)),y:Math.max(0,Math.min(1,player.y/world.h))});
 }
 function speechBubble(x,y,message){
  const maxW=226,fontSize=17,pad=12,lineH=23;
@@ -560,8 +560,8 @@ function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(con
    if(scene!=='outdoor'||Math.hypot(player.x-s.x,player.y-(s.y+55))>280){waitingForTramAt=null}
    else{const arriving=trams.find(t=>t.wait>0&&t.stop===idx);if(arriving)boardLocalTram(arriving)}
  }
- petBrain(dt);chatHeartbeat(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y-185-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
- g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
+ petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y-185-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
+ chatHeartbeat(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
 function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
 $('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
 $('owner').onclick=()=>{ownerPreview=!ownerPreview;try{localStorage.setItem('village_playable02_owner_preview',ownerPreview?'yes':'no')}catch{};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';if(scene==='interior'){$('edit').style.display=ownerPreview?'':'none';edit=false}toast(ownerPreview?'オーナー権限の画面デモを有効にしました。':'見学者モードに戻しました。')};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';
