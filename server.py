@@ -19,6 +19,9 @@ WORLD = {}  # Room-scoped, in-memory demo state. Resets on restart.
 DRAW_LIMIT = 1500
 MAX_CHAT = 80
 MAX_PLAYERS = 10
+FISH_SPECIES = [{'id': 'aji', 'name': 'アジ', 'star': 1, 'min': 12, 'max': 42, 'weight': 38}, {'id': 'iwashi', 'name': 'イワシ', 'star': 1, 'min': 8, 'max': 28, 'weight': 36}, {'id': 'saba', 'name': 'サバ', 'star': 1, 'min': 20, 'max': 55, 'weight': 32}, {'id': 'kisu', 'name': 'キス', 'star': 1, 'min': 10, 'max': 32, 'weight': 27}, {'id': 'haze', 'name': 'ハゼ', 'star': 1, 'min': 8, 'max': 28, 'weight': 25}, {'id': 'mebaru', 'name': 'メバル', 'star': 2, 'min': 14, 'max': 38, 'weight': 21}, {'id': 'kasago', 'name': 'カサゴ', 'star': 2, 'min': 12, 'max': 45, 'weight': 19}, {'id': 'karei', 'name': 'カレイ', 'star': 2, 'min': 22, 'max': 65, 'weight': 18}, {'id': 'tachiuo', 'name': 'タチウオ', 'star': 2, 'min': 60, 'max': 145, 'weight': 15}, {'id': 'fugu', 'name': 'フグ', 'star': 2, 'min': 14, 'max': 55, 'weight': 15}, {'id': 'suzuki', 'name': 'スズキ', 'star': 3, 'min': 35, 'max': 100, 'weight': 12}, {'id': 'madai', 'name': 'マダイ', 'star': 3, 'min': 28, 'max': 100, 'weight': 11}, {'id': 'hirame', 'name': 'ヒラメ', 'star': 3, 'min': 30, 'max': 110, 'weight': 10}, {'id': 'buri', 'name': 'ブリ', 'star': 3, 'min': 45, 'max': 140, 'weight': 9}, {'id': 'katsuo', 'name': 'カツオ', 'star': 3, 'min': 35, 'max': 95, 'weight': 8}, {'id': 'maguro', 'name': 'マグロ', 'star': 4, 'min': 80, 'max': 250, 'weight': 3}, {'id': 'manta', 'name': 'マンタ', 'star': 4, 'min': 130, 'max': 370, 'weight': 2}, {'id': 'coelacanth', 'name': 'シーラカンス', 'star': 5, 'min': 100, 'max': 220, 'weight': 0}, {'id': 'whaleshark', 'name': 'ジンベエザメ', 'star': 5, 'min': 450, 'max': 1100, 'weight': 0}, {'id': 'otter', 'name': 'ラッコ', 'star': 5, 'min': 65, 'max': 125, 'weight': 0}]
+FISH_TRASH = [{'id': 'boot', 'name': '長靴'}, {'id': 'can', 'name': '空き缶'}, {'id': 'bottle', 'name': 'ペットボトル'}, {'id': 'seaweed', 'name': 'からまった海藻'}, {'id': 'tire', 'name': '古タイヤ'}]
+
 MAX_AVATAR_BYTES = 24000
 ROOM_RE = re.compile(r'^[a-zA-Z0-9_-]{1,32}$')
 
@@ -274,19 +277,25 @@ async def ws_handler(request):
                 for other in room.values():
                     if other['scene']==room[player_id]['scene'] and not other['ws'].closed:
                         await other['ws'].send_str(packet)
+
             elif kind == 'fish' and now - last_fish >= 2.6:
-                # Server chooses fish so everyone sees the same catch.
-                last_fish = now
-                r = random.random()
-                if r < .70:
-                    fish = '小さな魚'
-                elif r < .955:
-                    fish = '中くらいの魚'
-                elif r < .997:
-                    fish = 'マグロ'
+                # Client mini-game success request; server picks species/size, SSR weight strictly zero.
+                p=room[player_id]
+                if not is_team_v2 or p['scene']!='outdoor' or p.get('riding'):
+                    continue
+                xx,yy=p['x']*WORLD_W,p['y']*WORLD_H
+                if not (7050<xx<7690 and abs(yy-1050)<175):
+                    continue
+                last_fish=now
+                if random.random()<.12:
+                    f=random.choice(FISH_TRASH)
+                    result={'kind':'trash','id':f['id'],'name':f['name']}
                 else:
-                    fish = 'シーラカンス'
-                await send_all({'type':'fish_result','id':player_id,'fish':fish})
+                    candidates=[f for f in FISH_SPECIES if f['star']<5 and f['weight']>0]
+                    f=random.choices(candidates,weights=[v['weight'] for v in candidates],k=1)[0]
+                    size=round(random.uniform(f['min'],f['max']),1)
+                    result={'kind':'fish','id':f['id'],'name':f['name'],'size':size,'star':f['star']}
+                await send_all({'type':'fish_result','id':player_id,**result})
             elif kind == 'home' and room[player_id]['scene']=='outdoor' and not room[player_id]['riding'] and now - last_home >= .6:
                 pos = data.get('pos')
                 if pos is not None:
