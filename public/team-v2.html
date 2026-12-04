@@ -89,7 +89,7 @@
 
 /* Pier fishing overlay: fixed relative to viewport, separate from camera and dock. */
 #fishpanel[hidden],#fishcelebrate[hidden]{display:none!important}
-#fishpanel{position:fixed;z-index:66;right:20px;left:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(370px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
+#fishpanel{position:fixed;z-index:66;right:clamp(95px,13vw,245px);left:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(370px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
 .fish-head{display:flex;justify-content:space-between;align-items:center;gap:7px}.fish-head button{background:#e6eee4;border-radius:9px;padding:7px;color:#315e50;font-weight:700}
 #fish-instruction{text-align:center;font-size:14px;font-weight:700;margin:13px 0}.fish-label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin:11px 0 5px}
 .fish-meter{height:24px;border-radius:14px;display:flex;position:relative;overflow:visible;border:2px solid #fff;box-shadow:0 1px 5px #516b5270}.fish-cold{width:25%;background:#8dc6df;border-radius:10px 0 0 10px}.fish-good{width:50%;background:#89c98a}.fish-danger{width:25%;background:#e88877;border-radius:0 10px 10px 0}#fish-marker{position:absolute;z-index:1;top:-6px;bottom:-6px;width:4px;background:#163b36;border:1px solid white;border-radius:5px;transform:translateX(-50%)}
@@ -953,7 +953,7 @@ $('board').onclick=async()=>{if(await ensureTeamKey())await refreshBoard();showB
 // Fishing V1: local mini-game, server-authoritative species and size, device-local collection.
 const FISH_BOOK_KEY='online_village_fishbook_v1';
 let fishBook={};try{fishBook=JSON.parse(localStorage.getItem(FISH_BOOK_KEY)||'{}')||{}}catch{}
-let fishing=null,fishRAF=0,fishPending=false,fishGear={rod:'basic',bait:'basic'};
+let fishing=null,fishRAF=0,fishPending=false,fishRequestSeq=0,fishGear={rod:'basic',bait:'basic'};
 function fishSave(){try{localStorage.setItem(FISH_BOOK_KEY,JSON.stringify(fishBook))}catch{toast('図鑑を保存できませんでした')}}
 function fishItem(id){return FISH_SPECIES.find(f=>f.id===id)||FISH_TRASH.find(f=>f.id===id)}
 function fishBookOpen(){
@@ -971,13 +971,13 @@ function fishBookOpen(){
  });
 }
 function fishStart(){if(scene!=='outdoor'||tramPassenger||!(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<135)){toast('大桟橋の釣り場に移動してください');return}
- if(fishing)return;fishPending=false;
+ if(fishing)return;fishPending=false;fishRequestSeq++;
  fishing={phase:'bite',tension:43,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
  const p=$('fishpanel');p.hidden=false;document.body.classList.add('fishing-active');$('fish-exit').focus({preventScroll:true});
  $('fish-press').textContent='ウキが沈んだらタップ！';$('fish-press').disabled=false;
  fishTick(performance.now());
 }
-function fishStop(){fishing=null;cancelAnimationFrame(fishRAF);fishRAF=0;$('fishpanel').hidden=true;document.body.classList.remove('fishing-active');}
+function fishStop(){fishing=null;fishPending=false;fishRequestSeq++;cancelAnimationFrame(fishRAF);fishRAF=0;$('fishpanel').hidden=true;document.body.classList.remove('fishing-active');}
 function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.max(0,(now-s.last)/1000));s.last=now;
  if(s.phase==='bite'){
   const ready=now>=s.biteAt;s.ready=ready;$('fish-instruction').textContent=ready?'🎯 HIT！ いまだ！':'🌊 ウキを見てアタリを待とう';$('fish-press').textContent=ready?'🎣 アワセる！':'ウキが沈んだらタップ！';
@@ -985,15 +985,31 @@ function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.m
  }/* 連打操作は廃止 */else if(s.phase==='hold'){
   // Hold raises tension and advances reel; releasing lets the line cool down.
   const surge=Math.sin(now/370)*7+Math.sin(now/127)*3;
-  s.tension=Math.max(0,Math.min(100,s.tension+(s.hold?29:-23)*dt+surge*dt));
-  if(s.hold&&s.tension>=25&&s.tension<=75)s.progress=Math.min(100,s.progress+29*dt);
-  if(s.hold&&s.tension>88){s.phase='lost';$('fish-instruction').textContent='💥 糸が切れた！';setTimeout(fishStop,1100)}
+  s.tension=Math.max(0,Math.min(100,s.tension+(s.hold?23:-30)*dt+surge*dt));
+  if(s.hold&&s.tension>=20&&s.tension<=82)s.progress=Math.min(100,s.progress+42*dt);
+  if(s.hold&&s.tension>94){s.phase='lost';$('fish-instruction').textContent='💥 糸が切れた！';setTimeout(fishStop,1100)}
   else if(s.progress>=100){s.phase='pending';fishPending=true;$('fish-instruction').textContent='🎉 釣り上げ成功！結果を受信中…';$('fish-press').disabled=true;
     if(chatState==='online'){
-      // The server must validate the actual pier position included with this catch,
-      // rather than a possibly stale movement position (old positions were silently rejected).
-      sendRealtime({type:'fish',gear:fishGear,x:player.x/world.w,y:player.y/world.h});
-      setTimeout(()=>{if(fishPending){fishPending=false;fishStop();toast('釣果の応答がありません。通信状態を確認してもう一度お試しください。')}},6500);
+      // Give catch a direct response independent of WebSocket presence/room coordinates.
+      // Each request is tied to one fishing attempt to avoid stale responses after cancel.
+      const requestSeq=fishRequestSeq;
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),9000);
+      fetch('/api/village/fish/catch',{
+        method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({x:player.x/world.w,y:player.y/world.h,gear:fishGear}),
+        signal:controller.signal
+      }).then(async response=>{
+        let result;
+        try{result=await response.json()}catch{throw Error('釣果データの読み込みに失敗しました。')}
+        if(!response.ok)throw Error(result.error||'釣果を受け取れませんでした。');
+        if(fishPending&&fishRequestSeq===requestSeq)fishReceive(result);
+      }).catch(error=>{
+        if(fishPending&&fishRequestSeq===requestSeq){
+          fishStop();toast('釣果を受信できません：'+(error.name==='AbortError'?'通信がタイムアウトしました':error.message));
+        }
+      }).finally(()=>clearTimeout(timer));
     }
    else{setTimeout(()=>fishReceive(fishOfflineResult()),400)}
   }else $('fish-instruction').textContent='緑を保つ！ 押すと張り、離すと緩む';
