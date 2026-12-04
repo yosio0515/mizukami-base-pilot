@@ -102,7 +102,8 @@ async def ws_handler(request):
     if secret and not secrets.compare_digest(request.query.get('password', ''), secret):
         return web.Response(status=403, text='Incorrect room password')
     room = ROOMS.setdefault(room_id, {})
-    world = WORLD.setdefault(room_id, {'homes': {}, 'strokes': []})
+    world = WORLD.setdefault(room_id, {'homes': {}, 'strokes': [], 'cafe_seats': {}})
+    world.setdefault('cafe_seats', {})
     if len(room) >= MAX_PLAYERS:
         return web.Response(status=409, text='This room is full (10 participants)')
     ws = web.WebSocketResponse(heartbeat=30, max_msg_size=65536)
@@ -131,7 +132,7 @@ async def ws_handler(request):
                     pass
 
     try:
-        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding'],'tram_id':p.get('tram_id')} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}})
+        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding'],'tram_id':p.get('tram_id')} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}, 'cafe_seats': world['cafe_seats'] if is_team_v2 else {}})
         await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False,'tram_id':None})
         last_movement = 0
         last_chat = 0
@@ -166,8 +167,42 @@ async def ws_handler(request):
                     if p['scene']!='cafe':continue
                     if is_team_v2:p['x'],p['y']=4295/WORLD_W,2365/WORLD_H
                     else:p['x'],p['y']=3350/WORLD_W,1850/WORLD_H
+                if is_team_v2 and target=='outdoor':
+                    for seat_id, seat in list(world['cafe_seats'].items()):
+                        if seat['id']==player_id:world['cafe_seats'].pop(seat_id, None)
+                    await send_all({'type':'cafe_state','seats':world['cafe_seats']})
                 p['scene']=target
                 await send_all({'type':'scene','id':player_id,'scene':target,'x':p['x'],'y':p['y'],'riding':False})
+            elif kind == 'cafe' and is_team_v2:
+                p = room[player_id]
+                if p['scene'] != 'cafe':continue
+                seats = world['cafe_seats']
+                action = data.get('action')
+                if action == 'sit':
+                    seat_id = data.get('seat')
+                    if seat_id not in ('1','2','3','4'):continue
+                    if seat_id in seats and seats[seat_id]['id'] != player_id:
+                        await ws.send_json({'type':'cafe_error','message':'その席はほかの住民が使用しています。'})
+                        continue
+                    for old_id, seat in list(seats.items()):
+                        if seat['id']==player_id:seats.pop(old_id,None)
+                    seats[seat_id]={'id':player_id,'item':None}
+                elif action == 'stand':
+                    for old_id, seat in list(seats.items()):
+                        if seat['id']==player_id:seats.pop(old_id,None)
+                elif action == 'order':
+                    item=data.get('item')
+                    if item not in ('coffee','latte','tea','cake','pudding'):continue
+                    own=next((seat for seat in seats.values() if seat['id']==player_id),None)
+                    if not own:continue
+                    own['item']=item
+                    await send_all({'type':'cafe_bot','id':player_id,'text':{'coffee':'コーヒーをどうぞ ☕','latte':'カフェラテをどうぞ 🥛','tea':'紅茶をどうぞ 🫖','cake':'ケーキをどうぞ 🍰','pudding':'プリンをどうぞ 🍮'}[item]})
+                elif action == 'finish':
+                    own=next((seat for seat in seats.values() if seat['id']==player_id),None)
+                    if not own:continue
+                    own['item']=None
+                else:continue
+                await send_all({'type':'cafe_state','seats':seats})
             elif kind == 'tram':
                 action=data.get('action');p=room[player_id]
                 if is_team_v2:
@@ -316,6 +351,13 @@ async def ws_handler(request):
                         world['homes'][owner_id]['name'] = name
                         await send_all({'type':'home','id':owner_id,'pos':world['homes'][owner_id]})
     finally:
+        if is_team_v2:
+            changed=False
+            for seat_id,seat in list(world['cafe_seats'].items()):
+                if seat['id']==player_id:
+                    world['cafe_seats'].pop(seat_id,None);changed=True
+            if changed:
+                await send_all({'type':'cafe_state','seats':world['cafe_seats']})
         room.pop(player_id, None)
         if room:
             await send_all({'type': 'leave', 'id': player_id})
