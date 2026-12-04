@@ -664,7 +664,9 @@ function paintDOMChatBubbles(){
  }
  const live=new Set();
  for(const [k,entries] of group){
-   // Newest bubble closest to the avatar; older ones rise above it.
+   // Stack by actual bubble height, leaving only a small, consistent gap.
+   // This also avoids overlap when a message wraps to multiple lines.
+   let stackedHeight=0;
    entries.reverse().forEach(({m,mine,peer},stack)=>{
      const id=k+'_'+m.at+'_'+m.text;
      const rp=mine?null:residentPosition(peer);
@@ -676,16 +678,18 @@ function paintDOMChatBubbles(){
      for(let i=0;i<id.length;i++)bubbleSeed=((bubbleSeed*31)+id.charCodeAt(i))|0;
      const sways=[0,-20,16,-11,23,-16];
      const sway=stack===0?0:sways[(Math.abs(bubbleSeed)+stack)%sways.length];
-     const sy=vh/2+(y-camera.y)*zoom-(60*zoom)-(stack*67);
-     if(!mine&&(sx<12||sx>vw-12||sy<70||sy>vh-110))return;
-     const xx=Math.min(vw-72,Math.max(72,sx+sway));
-     const yy=Math.min(vh-195,Math.max(90,sy));
      let elem=displayedChatNodes.get(id);
      if(!elem){
        elem=document.createElement('div');elem.className='chat-bubble'+(mine?' mine':'');
        elem.textContent=m.text;chatBubbleLayer.append(elem);displayedChatNodes.set(id,elem);
      }
      elem.classList.toggle('old',stack>0);
+     const bubbleHeight=elem.offsetHeight;
+     const sy=vh/2+(y-camera.y)*zoom-(60*zoom)-stackedHeight;
+     stackedHeight+=bubbleHeight+6; // Just 6px between neighboring bubbles.
+     if((!mine&&(sx<12||sx>vw-12||sy>vh-110)) || sy-bubbleHeight<72)return;
+     const xx=Math.min(vw-72,Math.max(72,sx+sway));
+     const yy=Math.min(vh-195,Math.max(bubbleHeight+72,sy));
      elem.style.left=xx+'px';elem.style.top=yy+'px';
      live.add(id);
    });
