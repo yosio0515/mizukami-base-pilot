@@ -206,9 +206,23 @@ async def logout(request):
     return resp
 
 
+async def public_profile(request):
+    rid = request.match_info.get('resident_id', '')
+    if not re.fullmatch(r'[0-9a-f]{32}', rid):
+        return err('住民が見つかりません。', 404)
+    with db() as con:
+        row = con.execute('SELECT nickname,bio,interests FROM residents WHERE id=?', (rid,)).fetchone()
+        if row is None:
+            return err('住民が見つかりません。', 404)
+        return web.json_response({'nickname': row['nickname'], 'bio': row['bio'],
+                                  'interests': json.loads(row['interests'])},
+                                 headers={'Cache-Control':'no-store'})
+
+
 def register(app):
     app.router.add_post('/api/residents/register',signup)
     app.router.add_post('/api/residents/login',login)
     app.router.add_get('/api/residents/me',whoami)
+    app.router.add_get('/api/residents/public/{resident_id}',public_profile)
     app.router.add_post('/api/residents/profile',save_profile)
     app.router.add_post('/api/residents/logout',logout)

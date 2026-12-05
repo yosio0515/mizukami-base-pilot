@@ -141,8 +141,8 @@ async def ws_handler(request):
                     pass
 
     try:
-        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding'],'tram_id':p.get('tram_id')} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}, 'cafe_seats': world['cafe_seats'] if is_team_v2 else {}})
-        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False,'tram_id':None})
+        await ws.send_json({'type': 'welcome', 'id': player_id, 'scene':'outdoor','riding':False, 'players': [{'id': pid, 'x': p['x'], 'y': p['y'], 'name': p['name'], 'avatar': p['avatar'],'scene':p['scene'],'riding':p['riding'],'tram_id':p.get('tram_id'),'resident_id':p.get('resident_id')} for pid, p in room.items()], 'world': {'homes': world['homes'], 'strokes': world['strokes']}, 'cafe_seats': world['cafe_seats'] if is_team_v2 else {}})
+        await send_all({'type': 'join', 'id': player_id, 'x': room[player_id]['x'], 'y': room[player_id]['y'], 'name': authenticated_name or '参加者', 'avatar': None, 'resident_id':authenticated_id, 'scene':'outdoor','riding':False,'tram_id':None})
         last_movement = 0
         last_chat = 0
         last_fish = 0
