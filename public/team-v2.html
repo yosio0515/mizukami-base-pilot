@@ -1141,6 +1141,7 @@ function profileOpen(){
   });
 }
 $('profile-open').onclick=profileOpen;
+$('profile-open').title='自分のアイコンをタップしても開けます';
 
 // Development-account first step: pseudonymous nickname and password; guests remain welcome.
 let residentSession=null;
@@ -1225,7 +1226,9 @@ function residentAvatarHit(point){
   if(!((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')))continue;
   const position=scene==='outdoor'?residentPosition(p):(seatedPosition(id)||{x:540,y:620});
   const distance=Math.hypot(point.x-position.x,point.y-(position.y-9));
-  if(distance<Math.max(37,39/Math.max(zoom,0.5))&&distance<nearest){best={id,peer:p};nearest=distance}
+  // A 48-pixel touch target, even when the camera is zoomed out.
+  const hitRadius=Math.max(40,48/Math.max(zoom,0.35));
+  if(distance<hitRadius&&distance<nearest){best={id,peer:p};nearest=distance}
  }
  return best;
 }
@@ -1254,7 +1257,13 @@ async function openResidentProfile(hit){
   }catch(error){if(document.contains(info)){info.replaceChildren();infoText('プロフィール','通信できませんでした。もう一度タップしてね。')}}
  });
 }
-let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;const tappedResident=residentAvatarHit(p);if(tappedResident){openResidentProfile(tappedResident);return;}if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
+function myAvatarHit(point){
+ const pos=scene==='outdoor'
+  ?{x:player.x,y:tramPassenger?player.y-60:player.y}
+  :(seatedPosition(chatId)||{x:mySeat?player.x:540,y:mySeat?player.y:620});
+ return Math.hypot(point.x-pos.x,point.y-(pos.y-9))<Math.max(40,48/Math.max(zoom,0.35));
+}
+let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;const tappedResident=residentAvatarHit(p);if(tappedResident){openResidentProfile(tappedResident);return;}if(myAvatarHit(p)){profileOpen();return;}if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
 let v= Math.hypot(p.x-(cafe.door.x+OFFSET.x),p.y-(cafe.door.y+OFFSET.y));if(v<55&&Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<155){enterCafe();return}
 let animal=petNear(p.x,p.y,67);if(animal){petInteract(animal);return}setRoute(p.x,p.y);});
 cv.addEventListener('pointermove',e=>{if(!dragFurniture)return;let p=screenToWorld(e.clientX,e.clientY);dragFurniture.x=Math.min(990,Math.max(115,p.x));dragFurniture.y=Math.min(685,Math.max(290,p.y))});
