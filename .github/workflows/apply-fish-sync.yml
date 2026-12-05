@@ -2,6 +2,11 @@
 name: Apply Fishing Sync
 
 on:
+  push:
+    branches:
+      - feature/supabase-storage
+    paths:
+      - ".github/workflows/apply-fish-sync.yml"
   workflow_dispatch:
 
 permissions:
