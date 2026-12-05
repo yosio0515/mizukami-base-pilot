@@ -1184,6 +1184,7 @@ async function residentPost(path,data){
 function residentApply(resident){
   const previous=residentSession?.resident_id||null;
   residentSession=resident||null;
+  window.dispatchEvent(new CustomEvent('village-resident-changed',{detail:{resident:residentSession}}));
   void fishLoad();
   if(previous!== (residentSession?.resident_id||null) && chatSocket?.readyState===WebSocket.OPEN)chatSocket.close();
   const btn=$('resident-auth');
@@ -1323,6 +1324,64 @@ padEl.addEventListener('pointerdown',e=>{pad.active=true;padEl.setPointerCapture
 for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);toast('ようこそ！新しい街を歩いてみましょう。MAPから大桟橋へも移動できます。')
 })();
 </script>
+<!-- My Home V1: separate scene overlay; the existing town stays unchanged. -->
+<style>
+#myhome-return{position:fixed;top:74px;right:14px;z-index:26;background:#fdf8e8;color:#214d42;border:2px solid #fff;border-radius:22px;padding:10px 14px;font-weight:900;box-shadow:0 4px 16px #234a3f40;display:none}
+#myhome-overlay{position:fixed;inset:0;z-index:70;background:#dce9df;display:none;overflow-y:auto;font-family:inherit;color:#284e42;user-select:none}
+#myhome-overlay.open{display:block}#myhome-overlay button,#myhome-overlay select{font:inherit;cursor:pointer}#myhome-overlay button{border:0;border-radius:12px;padding:10px 13px;font-weight:800}
+#myhome-shell{max-width:1100px;margin:auto;padding:16px 15px 30px}#myhome-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}#myhome-head h2{font-size:22px;margin:4px 0}#myhome-actions{display:flex;gap:8px;flex-wrap:wrap}#myhome-actions button{background:#fff9e9;color:#24584b}#myhome-actions .town{background:#28574c;color:#fff}
+#myhome-room{position:relative;width:100%;height:min(60vh,590px);min-height:300px;overflow:hidden;margin-top:12px;border:10px solid #9d7c5e;border-radius:26px;background:linear-gradient(to bottom,var(--home-wall,#fff2dc) 0 34%,var(--home-floor,#d3ae80) 34% 100%);box-shadow:0 16px 35px #173e3630;touch-action:none}
+#myhome-room:before{content:'';position:absolute;inset:34% 0 auto;border-top:8px solid #c4b29b;pointer-events:none}#myhome-room:after{content:'☀️';position:absolute;top:5%;left:7%;width:90px;height:80px;background:#b8e4db;border:9px solid #f7e5c2;border-radius:13px;display:grid;place-items:center;font-size:35px;box-shadow:inset 0 -12px 0 #99d0c8;pointer-events:none}
+.myhome-furniture{position:absolute;transform:translate(-50%,-50%);border-radius:15px;border:2px solid #ffffffcb;background:#ffffffbb;padding:5px 8px;box-shadow:0 6px 15px #163e343d;min-width:58px;text-align:center;touch-action:none;cursor:grab}.myhome-furniture .emoji{font-size:38px;line-height:1.2;display:block}.myhome-furniture small{font-size:11px;font-weight:800}.myhome-furniture.selected{outline:3px solid #58b795;cursor:grabbing}
+#myhome-bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}#myhome-bottom section{border-radius:16px;background:#fffdf6;padding:13px}#myhome-bottom h3{margin:0 0 10px;font-size:15px}#myhome-bottom label{display:inline-flex;gap:6px;align-items:center;margin:5px 10px 5px 0;font-size:13px}#myhome-bottom select{padding:6px;border:1px solid #acc7bd;border-radius:8px;background:#fff}
+#myhome-catalog{display:flex;gap:6px;flex-wrap:wrap}#myhome-catalog button{background:#e5f1e9;font-size:13px;padding:8px}#myhome-catalog button:hover{background:#cce7d4}#myhome-remove{background:#fff0e7;color:#a43e36}#myhome-save{background:#24664e;color:#fff}#myhome-status{font-size:12px;min-height:18px;font-weight:700;margin:8px 0}
+#myhome-garden{display:none;border:7px solid #e9e1c0;border-radius:22px;margin-top:12px;min-height:330px;background:repeating-linear-gradient(45deg,#cae8b6,#cae8b6 32px,#bedfa8 32px,#bedfa8 64px);text-align:center;padding:85px 15px;color:#2c5745}#myhome-garden h3{font-size:28px}
+@media(max-width:640px){#myhome-return{top:65px;right:8px;padding:8px;font-size:12px}#myhome-shell{padding:10px 8px 20px}#myhome-room{height:50vh;min-height:300px;border-width:6px}#myhome-bottom{grid-template-columns:1fr}#myhome-head h2{font-size:18px}.myhome-furniture .emoji{font-size:28px}.myhome-furniture{min-width:48px}}
+</style>
+<button id="myhome-return" type="button">🏡 マイホーム</button>
+<div id="myhome-overlay" role="region" aria-label="自分のマイホーム">
+  <div id="myhome-shell">
+    <div id="myhome-head"><h2>🏡 わたしのマイホーム</h2><div id="myhome-actions"><button id="myhome-room-btn" type="button">🛋️ お部屋</button><button id="myhome-garden-btn" type="button">🌱 自分のお庭へ</button><button class="town" id="myhome-town" type="button">🚶 街へ出る</button></div></div>
+    <div id="myhome-room" aria-label="家具をタップして移動できる部屋"></div>
+    <div id="myhome-garden"><h3>🌱 わたしのお庭</h3><p>ここはあなたの庭。次のアップデートで畑や花壇を置けるようになるよ。</p><button id="myhome-garden-back" type="button">お部屋へ戻る</button></div>
+    <div id="myhome-bottom"><section><h3>🎨 お部屋の色</h3><label>壁 <select id="myhome-wall"><option value="cream">クリーム</option><option value="mint">ミント</option><option value="sky">空色</option><option value="peach">ピーチ</option><option value="lavender">ラベンダー</option></select></label><label>床 <select id="myhome-floor"><option value="oak">オーク</option><option value="white">ホワイト</option><option value="walnut">ウォルナット</option><option value="sage">セージ</option></select></label></section>
+    <section><h3>🪑 家具を増やす（最大25個）</h3><div id="myhome-catalog"></div><button id="myhome-remove" type="button" disabled>選んだ家具を撤去</button></section></div>
+    <p id="myhome-status" role="status"></p><button id="myhome-save" type="button">💾 配置を保存</button>
+  </div>
+</div>
+<script>
+(()=>{'use strict';
+  const byId=id=>document.getElementById(id);
+  const overlay=byId('myhome-overlay'), room=byId('myhome-room'), status=byId('myhome-status');
+  const wallColors={cream:'#fff0d9',mint:'#d7efe0',sky:'#d8eaf8',peach:'#ffe2d6',lavender:'#ede0f7'};
+  const floorColors={oak:'#d8b080',white:'#e3e1d8',walnut:'#9c765b',sage:'#a7ba9f'};
+  const catalog={sofa:['🛋️','ソファ'],table:['☕','テーブル'],bed:['🛏️','ベッド'],bookshelf:['📚','本棚'],plant:['🪴','植物'],lamp:['💡','ランプ'],rug:['🧶','ラグ'],chair:['🪑','イス']};
+  let loggedIn=null,home=null,selected=null,drag=null,revision=0,busy=false,hasOpened=false,loadedFor=null;
+  const message=(s)=>{status.textContent=s};
+  const chooseGarden=bool=>{byId('myhome-garden').style.display=bool?'block':'none';room.style.display=bool?'none':'block';byId('myhome-bottom').style.display=bool?'none':'grid';byId('myhome-save').style.display=bool?'none':''};
+  function render(){if(!home)return;room.style.setProperty('--home-wall',wallColors[home.wall]||wallColors.cream);room.style.setProperty('--home-floor',floorColors[home.floor]||floorColors.oak);byId('myhome-wall').value=home.wall;byId('myhome-floor').value=home.floor;
+    room.replaceChildren();for(const item of home.furniture){const tile=document.createElement('div');tile.className='myhome-furniture'+(selected===item.id?' selected':'');tile.style.left=item.x+'%';tile.style.top=item.y+'%';tile.dataset.id=item.id;const em=document.createElement('span');em.className='emoji';em.textContent=catalog[item.type]?.[0]||'🪑';const lbl=document.createElement('small');lbl.textContent=catalog[item.type]?.[1]||'家具';tile.append(em,lbl);room.append(tile)}byId('myhome-remove').disabled=!selected;}
+  async function api(method,data){const r=await fetch('/api/village/my-home',{method,credentials:'same-origin',cache:'no-store',headers:method==='PUT'?{'Content-Type':'application/json'}:{},body:method==='PUT'?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'保存先との通信に失敗しました');return j}
+  async function load(openAfter){if(!loggedIn)return;const who=loggedIn.resident_id,seq=++revision;message('🏡 おうちを読み込んでいます…');try{const data=await api('GET');if(seq!==revision||loggedIn?.resident_id!==who)return;home=data.home;loadedFor=who;selected=null;render();message('🏡 おかえりなさい！');if(openAfter){overlay.classList.add('open');chooseGarden(false)}}catch(e){message('読み込み失敗：'+e.message);if(openAfter)overlay.classList.add('open')}}
+  async function save(){if(!home||busy)return;busy=true;byId('myhome-save').disabled=true;message('💾 保存中…');try{const result=await api('PUT',home);message('✅ お部屋の設定を保存しました');}catch(e){message('⚠ 保存に失敗しました：'+e.message)}finally{busy=false;byId('myhome-save').disabled=false}}
+  function show(){if(!loggedIn){message('住民登録してからおうちに入れます');return}overlay.classList.add('open');chooseGarden(false);if(loadedFor!==loggedIn.resident_id)void load(false)}
+  function logout(){loggedIn=null;home=null;loadedFor=null;hasOpened=false;revision++;overlay.classList.remove('open');byId('myhome-return').style.display='none'}
+  function residentChanged(resident){if(!resident){logout();return}const different=resident.resident_id!==loggedIn?.resident_id;loggedIn=resident;byId('myhome-return').style.display='block';if(different){home=null;loadedFor=null;hasOpened=false}if(!hasOpened){hasOpened=true;void load(true)}}
+  window.addEventListener('village-resident-changed',event=>residentChanged(event.detail?.resident));
+  // Backup initial check in case the original app authenticated before this script installed its listener.
+  fetch('/api/residents/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j?.resident&&!loggedIn)residentChanged(j.resident)}).catch(()=>{});
+  byId('myhome-return').onclick=show;byId('myhome-town').onclick=()=>{overlay.classList.remove('open');message('🚶 街へ出ました')};
+  byId('myhome-garden-btn').onclick=()=>chooseGarden(true);byId('myhome-room-btn').onclick=()=>chooseGarden(false);byId('myhome-garden-back').onclick=()=>chooseGarden(false);
+  byId('myhome-save').onclick=save;
+  for(const [type,[emoji,label]] of Object.entries(catalog)){const b=document.createElement('button');b.type='button';b.textContent=emoji+' '+label;b.onclick=()=>{if(!home)return;if(home.furniture.length>=25){message('家具は25個まで置けるよ');return}const id='item-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);home.furniture.push({id,type,x:40,y:55});selected=id;render();message('配置したら「保存」を押してね')};byId('myhome-catalog').append(b)}
+  byId('myhome-remove').onclick=()=>{if(!home||!selected)return;home.furniture=home.furniture.filter(x=>x.id!==selected);selected=null;render();message('家具を撤去したよ。「保存」を押してね')};
+  for(const id of ['myhome-wall','myhome-floor'])byId(id).onchange=()=>{if(!home)return;home[id==='myhome-wall'?'wall':'floor']=byId(id).value;render();message('色を変更したよ。「保存」を押してね')};
+  room.addEventListener('pointerdown',e=>{const tile=e.target.closest('.myhome-furniture');if(!tile||!home)return;const item=home.furniture.find(x=>x.id===tile.dataset.id);if(!item)return;selected=item.id;drag={id:item.id,pointerId:e.pointerId};room.setPointerCapture(e.pointerId);render();e.preventDefault()});
+  room.addEventListener('pointermove',e=>{if(!drag||!home)return;const item=home.furniture.find(x=>x.id===drag.id);if(!item)return;const r=room.getBoundingClientRect();item.x=Math.min(94,Math.max(6,100*(e.clientX-r.left)/r.width));item.y=Math.min(84,Math.max(16,100*(e.clientY-r.top)/r.height));const tile=room.querySelector('.myhome-furniture[data-id="'+item.id+'"]');if(tile){tile.style.left=item.x+'%';tile.style.top=item.y+'%'}});
+  const stopDrag=()=>{if(drag){drag=null;render();message('家具を動かしたよ。「保存」を押してね')}};room.addEventListener('pointerup',stopDrag);room.addEventListener('pointercancel',stopDrag);
+})();
+</script>
+
 <script>
 /* Mobile UI controller (no changes to shared chat, map, board or websocket logic). */
 (()=>{
