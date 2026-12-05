@@ -134,7 +134,7 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
 <button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
 </div>
 <button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="profile-open" type="button">👤 プロフィール</button><button id="resident-auth" type="button">🔑 住民登録／ログイン</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="profile-open" type="button">👤 プロフィール</button><button id="residents-list" type="button">👥 住民を見る</button><button id="resident-auth" type="button">🔑 住民登録／ログイン</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
 <form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
 <div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
@@ -1227,7 +1227,7 @@ function residentAvatarHit(point){
   const position=scene==='outdoor'?residentPosition(p):(seatedPosition(id)||{x:540,y:620});
   const distance=Math.hypot(point.x-position.x,point.y-(position.y-9));
   // A 48-pixel touch target, even when the camera is zoomed out.
-  const hitRadius=Math.max(40,48/Math.max(zoom,0.35));
+  const hitRadius=Math.max(52,72/Math.max(zoom,0.35));
   if(distance<hitRadius&&distance<nearest){best={id,peer:p};nearest=distance}
  }
  return best;
@@ -1261,9 +1261,27 @@ function myAvatarHit(point){
  const pos=scene==='outdoor'
   ?{x:player.x,y:tramPassenger?player.y-60:player.y}
   :(seatedPosition(chatId)||{x:mySeat?player.x:540,y:mySeat?player.y:620});
- return Math.hypot(point.x-pos.x,point.y-(pos.y-9))<Math.max(40,48/Math.max(zoom,0.35));
+ return Math.hypot(point.x-pos.x,point.y-(pos.y-9))<Math.max(52,72/Math.max(zoom,0.35));
 }
-let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;const tappedResident=residentAvatarHit(p);if(tappedResident){openResidentProfile(tappedResident);return;}if(myAvatarHit(p)){profileOpen();return;}if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
+// An accessible alternative to small touch targets: inspect all people in the current area.
+// This button remains usable even if a browser misses a tap on the canvas.
+function openResidentsList(){
+ modal('👥 住民を見る','同じ場所にいる住民の名前を選ぶとプロフィールが開きます。',root=>{
+  const list=document.createElement('div');list.className='resident-list-buttons';
+  const self=document.createElement('button');self.type='button';self.textContent='👤 '+(chatNameEl.value.trim()||'あなた')+'（自分）';self.onclick=profileOpen;list.append(self);
+  let count=0;
+  for(const [id,p] of otherResidents){
+   if(!((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')))continue;
+   count++;
+   const b=document.createElement('button');b.type='button';b.textContent='👤 '+(p.name||'参加者')+(p.resident_id?'（登録住民）':'（ゲスト）');
+   b.onclick=()=>openResidentProfile({id,peer:p});list.append(b);
+  }
+  root.append(list);
+  if(!count){const note=document.createElement('p');note.textContent='今いる場所には、ほかの住民がいません。スマホや別ブラウザからもう1人入ると表示されます。';root.append(note)}
+ });
+}
+$('residents-list').onclick=openResidentsList;
+let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;const rect=cv.getBoundingClientRect();let p=screenToWorld(e.clientX-rect.left,e.clientY-rect.top);pointerDown=p;const tappedResident=residentAvatarHit(p);if(tappedResident){openResidentProfile(tappedResident);return;}if(myAvatarHit(p)){profileOpen();return;}if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
 let v= Math.hypot(p.x-(cafe.door.x+OFFSET.x),p.y-(cafe.door.y+OFFSET.y));if(v<55&&Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<155){enterCafe();return}
 let animal=petNear(p.x,p.y,67);if(animal){petInteract(animal);return}setRoute(p.x,p.y);});
 cv.addEventListener('pointermove',e=>{if(!dragFurniture)return;let p=screenToWorld(e.clientX,e.clientY);dragFurniture.x=Math.min(990,Math.max(115,p.x));dragFurniture.y=Math.min(685,Math.max(290,p.y))});
@@ -1403,4 +1421,8 @@ for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);t
 .peer-profile-fields section{background:#f1f6ef;border:1px solid #d9e8d9;border-radius:13px;padding:13px 15px;min-width:0}
 .peer-profile-fields section strong{display:block;color:#315749;font-size:13px;margin-bottom:6px}
 .peer-profile-fields section p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+<style>
+.resident-list-buttons{display:grid;gap:9px;margin:12px 0}
+.resident-list-buttons button{text-align:left;border-radius:12px;padding:13px 15px;background:#e8f3e6;color:#28504a;font-weight:750;min-height:46px}
+.resident-list-buttons button:hover{background:#d5e9d6}
 </style></body></html>
