@@ -385,9 +385,8 @@ async def ws_handler(request):
                     else:
                         # A guest cannot impersonate a registered resident's nickname.
                         with resident_db() as resident_con:
-                            
-　　　　　　　　　　　　　　taken=resident_con.execute('SELECT 1 FROM village.residents WHERE lower(login_id)=lower(%s)',(name,)).fetchone()
-
+                        
+                        taken=resident_con.execute('SELECT 1 FROM village.residents WHERE lower(login_id)=lower(%s)',(name,)).fetchone()
                         if taken:name='ゲスト'
                     room[player_id]['name'] = name
                     await send_all({'type': 'name', 'id': player_id, 'name': name})
