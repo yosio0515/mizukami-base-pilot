@@ -1,0 +1,39 @@
+name: Apply My Garden V1
+on:
+  push:
+    branches:
+      - feature/supabase-storage
+    paths:
+      - '.github/workflows/apply-garden-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/supabase-storage
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply Garden V1 patch
+        run: python patch_garden_v1.py
+      - name: Check Python syntax
+        run: python -m py_compile server.py village_garden_api.py patch_garden_v1.py
+      - name: Verify wiring
+        run: |
+          grep -q 'register_garden(app)' server.py
+          grep -q 'COPY village_garden_api.py' Dockerfile
+          grep -q 'garden-stage' public/team-v2.html
+      - name: Commit only development branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add server.py Dockerfile public/team-v2.html
+          if ! git diff --cached --quiet; then
+            git commit -m 'Add resident-owned My Garden V1 scene'
+            git push origin HEAD:feature/supabase-storage
+          fi
