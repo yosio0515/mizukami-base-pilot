@@ -116,8 +116,8 @@ async def ws_handler(request):
     # Read the signed-in resident from the protected HttpOnly session cookie.
     with resident_db() as resident_con:
         authenticated = current_resident(resident_con, request)
-    authenticated_name = authenticated['nickname'] if authenticated else None
-    authenticated_id = authenticated['id'] if authenticated else None
+    authenticated_name = authenticated['display_name'] if authenticated else None
+    authenticated_id = str(authenticated['id']) if authenticated else None
     player_id = secrets.token_hex(8)
     owner_token = request.query.get('owner','')
     owner_id = ('owner-' + owner_token) if re.fullmatch(r'[a-f0-9]{24,40}',owner_token) else player_id
