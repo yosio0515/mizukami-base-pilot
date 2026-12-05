@@ -1,6 +1,8 @@
-"""Small development-only account API; SQLite storage directory can be configured.
+"""Online Village development account API backed by Supabase PostgreSQL.
 
-No email, phone or legal names. This is not a production identity provider.
+This replaces the temporary SQLite identity store. No old accounts are migrated.
+Connect ONLY from Render with a server-side DATABASE_URL; never expose that URL
+in browser JavaScript or a public repository. Not a general identity provider.
 """
 import hashlib
 import hmac
@@ -8,38 +10,28 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import time
 import unicodedata
-from pathlib import Path
+import uuid
 from contextlib import contextmanager
+
+import psycopg
+from psycopg.rows import dict_row
 from aiohttp import web
 
-DB_FILE = Path(os.environ.get('VILLAGE_DATA_DIR', str(Path(__file__).resolve().parent / 'data'))) / 'residents.sqlite3'
 SESSION_SECONDS = 30 * 24 * 3600
+HASH_ROUNDS = 310_000
 MAX_JSON = 6000
 _FAILED = {}
 
 
 @contextmanager
 def db():
-    DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB_FILE, timeout=5)
-    con.row_factory = sqlite3.Row
-    con.execute('PRAGMA journal_mode=WAL')
-    con.execute('''CREATE TABLE IF NOT EXISTS residents (
-        id TEXT PRIMARY KEY, nickname TEXT NOT NULL, nickname_key TEXT UNIQUE NOT NULL,
-        salt TEXT NOT NULL, password_hash TEXT NOT NULL,
-        bio TEXT NOT NULL DEFAULT '', interests TEXT NOT NULL DEFAULT '[]',
-        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)''')
-    con.execute('''CREATE TABLE IF NOT EXISTS sessions (
-        token_hash TEXT PRIMARY KEY, resident_id TEXT NOT NULL,
-        expires_at INTEGER NOT NULL, FOREIGN KEY(resident_id) REFERENCES residents(id))''')
-    try:
-        with con:
-            yield con
-    finally:
-        con.close()
+    url = os.environ.get('DATABASE_URL')
+    if not url:
+        raise RuntimeError('DATABASE_URL is not configured')
+    with psycopg.connect(url, connect_timeout=12, sslmode='require', row_factory=dict_row) as con:
+        yield con
 
 
 def err(message, status=400):
@@ -49,7 +41,6 @@ def err(message, status=400):
 def check_origin(request):
     origin = request.headers.get('Origin')
     if origin and origin != f'{request.scheme}://{request.host}':
-        # In a reverse-proxy deployment request.scheme may be http even if browser uses https.
         forwarded = request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip()
         if origin != f'{forwarded}://{request.host}':
             raise web.HTTPForbidden(text='Invalid origin')
@@ -84,23 +75,38 @@ def password_of(p):
     return pwd
 
 
-def hash_password(pwd, salt):
-    return hashlib.pbkdf2_hmac('sha256', pwd.encode('utf-8'), bytes.fromhex(salt), 310000).hex()
+def hash_password(pwd):
+    salt = secrets.token_hex(16)
+    value = hashlib.pbkdf2_hmac('sha256', pwd.encode('utf-8'), bytes.fromhex(salt), HASH_ROUNDS).hex()
+    return f'pbkdf2_sha256${HASH_ROUNDS}${salt}${value}'
+
+
+def verify_password(pwd, stored):
+    try:
+        scheme, rounds, salt, value = stored.split('$')
+        if scheme != 'pbkdf2_sha256' or not 100_000 <= int(rounds) <= 1_000_000:
+            return False
+        actual = hashlib.pbkdf2_hmac('sha256', pwd.encode('utf-8'), bytes.fromhex(salt), int(rounds)).hex()
+        return hmac.compare_digest(actual, value)
+    except (AttributeError, ValueError, TypeError):
+        return False
 
 
 def resident_public(row):
-    return {'resident_id': row['id'], 'nickname': row['nickname'],
-            'bio': row['bio'], 'interests': json.loads(row['interests'])}
+    return {'resident_id': str(row['id']), 'resident_no': str(row['resident_no']).zfill(6),
+            'nickname': row['display_name'], 'bio': row['bio'],
+            'interests': list(row['interests'] or [])}
 
 
 def set_session(resp, con, resident_id, request):
     raw = secrets.token_urlsafe(32)
-    digest = hashlib.sha256(raw.encode('utf-8')).hexdigest()
-    con.execute('INSERT INTO sessions VALUES (?, ?, ?)', (digest, resident_id, int(time.time()) + SESSION_SECONDS))
-    con.commit()
-    # Render runs behind HTTPS reverse proxy; cookie Secure is mandatory on the public service.
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    con.execute('INSERT INTO village.sessions (token_hash,resident_id,expires_at) '
+                'VALUES (%s,%s,now()+(%s * interval \'1 second\'))',
+                (digest, resident_id, SESSION_SECONDS))
     secure = request.secure or request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip() == 'https'
-    resp.set_cookie('ov_resident_session', raw, max_age=SESSION_SECONDS, httponly=True, secure=secure, samesite='Lax', path='/')
+    resp.set_cookie('ov_resident_session', raw, max_age=SESSION_SECONDS,
+                    httponly=True, secure=secure, samesite='Lax', path='/')
     return resp
 
 
@@ -108,27 +114,24 @@ def current_resident(con, request):
     raw = request.cookies.get('ov_resident_session', '')
     if not raw:
         return None
-    digest = hashlib.sha256(raw.encode('utf-8')).hexdigest()
-    return con.execute('''SELECT r.* FROM residents r JOIN sessions s ON s.resident_id = r.id
-         WHERE s.token_hash = ? AND s.expires_at > ?''', (digest, int(time.time()))).fetchone()
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    return con.execute('''SELECT r.* FROM village.residents r
+      JOIN village.sessions s ON s.resident_id = r.id
+      WHERE s.token_hash = %s AND s.expires_at > now()''', (digest,)).fetchone()
 
 
 def throttle(request):
-    # Basic per-IP brute-force throttle for the small closed beta.
     ip = request.remote or 'unknown'
     now = time.monotonic()
     times = [t for t in _FAILED.get(ip, []) if now - t < 900]
     _FAILED[ip] = times
-    if len(times) >= 8:
-        return True
     if len(_FAILED) > 3000:
         _FAILED.clear()
-    return False
+    return len(times) >= 8
 
 
 def failed(request):
-    ip = request.remote or 'unknown'
-    _FAILED.setdefault(ip, []).append(time.monotonic())
+    _FAILED.setdefault(request.remote or 'unknown', []).append(time.monotonic())
 
 
 async def signup(request):
@@ -139,90 +142,105 @@ async def signup(request):
         nick, pwd = nickname_of(p), password_of(p)
     except ValueError as e:
         return err(str(e))
-    key = nick.casefold()
+    # First-stage compatibility: existing form's nickname is also a unique login ID.
+    # In a later stage login_id and display_name can be edited separately.
     with db() as con:
-        if con.execute('SELECT 1 FROM residents WHERE nickname_key=?', (key,)).fetchone():
+        existing = con.execute('SELECT id FROM village.residents WHERE lower(login_id)=lower(%s)',
+                               (nick,)).fetchone()
+        if existing:
             return err('このニックネームは使用されています。', 409)
-        salt = secrets.token_hex(16)
-        rid = secrets.token_hex(16)
-        now = int(time.time())
-        con.execute('INSERT INTO residents VALUES (?,?,?,?,?,?,?,?,?)',
-                    (rid,nick,key,salt,hash_password(pwd,salt),'','[]',now,now))
-        row = con.execute('SELECT * FROM residents WHERE id=?', (rid,)).fetchone()
-        resp = web.json_response({'ok': True, 'resident': resident_public(row)}, headers={'Cache-Control': 'no-store'})
-        return set_session(resp, con, rid, request)
+        try:
+            row = con.execute('''INSERT INTO village.residents
+               (login_id, display_name, password_hash)
+               VALUES (%s,%s,%s)
+               RETURNING *''', (nick, nick, hash_password(pwd))).fetchone()
+        except psycopg.errors.UniqueViolation:
+            return err('このニックネームは使用されています。', 409)
+        resp = web.json_response({'ok': True, 'resident': resident_public(row)},
+                                 headers={'Cache-Control': 'no-store'})
+        return set_session(resp, con, row['id'], request)
 
 
 async def login(request):
     if throttle(request):
-        return err('試行回数が多すぎます。15分後にお試しください。',429)
+        return err('試行回数が多すぎます。15分後にお試しください。', 429)
     p = await payload(request)
     try:
         nick, pwd = nickname_of(p), password_of(p)
     except ValueError:
         failed(request)
-        return err('ニックネームかパスワードが違います。',401)
+        return err('ニックネームかパスワードが違います。', 401)
     with db() as con:
-        row = con.execute('SELECT * FROM residents WHERE nickname_key=?',(nick.casefold(),)).fetchone()
+        row = con.execute('SELECT * FROM village.residents WHERE lower(login_id)=lower(%s)',
+                          (nick,)).fetchone()
         if not row:
-            # expend comparable hashing effort even for unknown account
-            hash_password(pwd, '0'*32)
-        if not row or not hmac.compare_digest(hash_password(pwd,row['salt']),row['password_hash']):
+            # Work toward similar response time for non-existent accounts.
+            verify_password(pwd, 'pbkdf2_sha256$310000$' + '0' * 32 + '$' + '0' * 64)
+        if not row or not verify_password(pwd, row['password_hash']):
             failed(request)
-            return err('ニックネームかパスワードが違います。',401)
-        resp=web.json_response({'ok': True,'resident':resident_public(row)},headers={'Cache-Control':'no-store'})
-        return set_session(resp,con,row['id'],request)
+            return err('ニックネームかパスワードが違います。', 401)
+        resp = web.json_response({'ok': True, 'resident': resident_public(row)},
+                                 headers={'Cache-Control': 'no-store'})
+        return set_session(resp, con, row['id'], request)
 
 
 async def whoami(request):
     with db() as con:
-        row=current_resident(con,request)
-        return web.json_response({'resident': resident_public(row) if row else None}, headers={'Cache-Control':'no-store'})
+        row = current_resident(con, request)
+        return web.json_response({'resident': resident_public(row) if row else None},
+                                 headers={'Cache-Control': 'no-store'})
 
 
 async def save_profile(request):
-    p=await payload(request)
-    bio=p.get('bio','')
-    tags=p.get('interests',[])
-    if not isinstance(bio,str) or len(bio)>160 or not isinstance(tags,list) or len(tags)>8 or any(not isinstance(x,str) or len(x)>30 for x in tags):
+    p = await payload(request)
+    bio, tags = p.get('bio', ''), p.get('interests', [])
+    if (not isinstance(bio, str) or len(bio) > 160 or not isinstance(tags, list)
+            or len(tags) > 8 or any(not isinstance(x, str) or len(x) > 30 for x in tags)):
         return err('プロフィールの入力内容を確認してください。')
-    tags=list(dict.fromkeys(x.strip() for x in tags if x.strip()))
+    tags = list(dict.fromkeys(x.strip() for x in tags if x.strip()))
     with db() as con:
-        row=current_resident(con,request)
-        if not row:return err('ログインしてください。',401)
-        con.execute('UPDATE residents SET bio=?,interests=?,updated_at=? WHERE id=?',
-                    (bio.strip(),json.dumps(tags,ensure_ascii=False),int(time.time()),row['id']))
-        row=con.execute('SELECT * FROM residents WHERE id=?',(row['id'],)).fetchone()
-        return web.json_response({'ok':True,'resident':resident_public(row)},headers={'Cache-Control':'no-store'})
+        row = current_resident(con, request)
+        if not row:
+            return err('ログインしてください。', 401)
+        updated = con.execute('''UPDATE village.residents
+            SET bio=%s, interests=%s, updated_at=now() WHERE id=%s RETURNING *''',
+            (bio.strip(), tags, row['id'])).fetchone()
+        return web.json_response({'ok': True, 'resident': resident_public(updated)},
+                                 headers={'Cache-Control': 'no-store'})
 
 
 async def logout(request):
     await payload(request)
-    raw=request.cookies.get('ov_resident_session','')
-    with db() as con:
-        con.execute('DELETE FROM sessions WHERE token_hash=?',(hashlib.sha256(raw.encode()).hexdigest(),))
-    resp=web.json_response({'ok':True},headers={'Cache-Control':'no-store'})
+    raw = request.cookies.get('ov_resident_session', '')
+    if raw:
+        with db() as con:
+            con.execute('DELETE FROM village.sessions WHERE token_hash=%s',
+                        (hashlib.sha256(raw.encode()).hexdigest(),))
+    resp = web.json_response({'ok': True}, headers={'Cache-Control': 'no-store'})
     resp.del_cookie('ov_resident_session', path='/')
     return resp
 
 
 async def public_profile(request):
     rid = request.match_info.get('resident_id', '')
-    if not re.fullmatch(r'[0-9a-f]{32}', rid):
+    try:
+        uid = uuid.UUID(rid)
+    except (ValueError, TypeError):
         return err('住民が見つかりません。', 404)
     with db() as con:
-        row = con.execute('SELECT nickname,bio,interests FROM residents WHERE id=?', (rid,)).fetchone()
-        if row is None:
+        row = con.execute('SELECT display_name,bio,interests FROM village.residents WHERE id=%s',
+                          (uid,)).fetchone()
+        if not row:
             return err('住民が見つかりません。', 404)
-        return web.json_response({'nickname': row['nickname'], 'bio': row['bio'],
-                                  'interests': json.loads(row['interests'])},
-                                 headers={'Cache-Control':'no-store'})
+        return web.json_response({'nickname': row['display_name'], 'bio': row['bio'],
+                                  'interests': list(row['interests'] or [])},
+                                 headers={'Cache-Control': 'no-store'})
 
 
 def register(app):
-    app.router.add_post('/api/residents/register',signup)
-    app.router.add_post('/api/residents/login',login)
-    app.router.add_get('/api/residents/me',whoami)
-    app.router.add_get('/api/residents/public/{resident_id}',public_profile)
-    app.router.add_post('/api/residents/profile',save_profile)
-    app.router.add_post('/api/residents/logout',logout)
+    app.router.add_post('/api/residents/register', signup)
+    app.router.add_post('/api/residents/login', login)
+    app.router.add_get('/api/residents/me', whoami)
+    app.router.add_get('/api/residents/public/{resident_id}', public_profile)
+    app.router.add_post('/api/residents/profile', save_profile)
+    app.router.add_post('/api/residents/logout', logout)
