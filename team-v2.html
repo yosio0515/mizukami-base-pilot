@@ -33,14 +33,110 @@
 .chat-bubble.mine{border-color:#dba651;background:#fff8da}
 .chat-bubble.mine:after{background:#fff8da;border-color:#dba651}
 @media(max-width:600px){.chat-bubble{font-size:16px;padding:10px 12px}}
+
+/* Pictures are selectable in the board; the game itself remains touch-first. */
+.post-picture{display:block;width:min(100%,480px);max-height:320px;object-fit:contain;background:#eff2eb;border-radius:12px;margin:10px 0;cursor:zoom-in}
+.board-upload-preview{max-width:180px;max-height:145px;object-fit:contain;display:block;border-radius:10px;margin-top:8px}
+#avatarfile,#boardfile{display:none}
+
+/* Mobile UI A: keep the town visible; reveal composer only on demand. */
+#mobile-dock,#mobile-chat-toggle,#mobile-chat-close,#mobile-shade{display:none}
+@media(max-width:680px){
+  body{overscroll-behavior:none;-webkit-touch-callout:none}
+  #world{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  #brand{top:calc(env(safe-area-inset-top) + 8px);left:10px;padding:7px 11px;border-radius:30px;z-index:6}
+  #brand b{font-size:12px}#brand small{display:none}
+  #hint{display:none!important}
+  #mobile-dock{display:flex;position:fixed;z-index:24;bottom:calc(9px + env(safe-area-inset-bottom));left:10px;right:10px;align-items:center;justify-content:space-around;gap:5px;background:#214b48ef;border:1px solid #ffffff70;border-radius:22px;padding:7px;box-shadow:0 7px 26px #183f3899}
+  #mobile-dock button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:4px 2px;background:#fffdf3;color:#28554a;border-radius:15px;font-size:10px;font-weight:800}
+  #mobile-dock button .mi{font-size:23px;line-height:1.1}
+  #mobile-dock button .count{position:absolute;top:-3px;right:calc(50% - 25px);border-radius:14px;background:#d55e52;color:white;min-width:17px;padding:1px 4px;font-size:10px}
+  #mobile-chat-toggle{display:grid;place-items:center;position:fixed;right:13px;bottom:calc(82px + env(safe-area-inset-bottom));width:55px;height:55px;z-index:23;border-radius:50%;border:2px solid #fffdf2;background:#ffdf9d;color:#244e44;font-size:25px;box-shadow:0 6px 20px #173e3c88}
+  #pad{left:14px;bottom:calc(90px + env(safe-area-inset-bottom));width:78px;height:78px;opacity:.7;z-index:4}#pad-knob{left:19px;top:19px}
+  #toolbar{display:none;position:fixed;z-index:27!important;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:none;transform:none;max-height:55dvh;overflow-y:auto;overflow-x:hidden;flex-wrap:wrap;justify-content:stretch;gap:7px;padding:13px;border-radius:21px;background:#234e47f5}
+  #toolbar.mobile-menu-open{display:flex}
+  #toolbar button{flex:1 1 calc(50% - 8px);font-size:13px;white-space:normal;min-height:43px}
+  #mobile-shade{display:none;position:fixed;inset:0;background:#102b2960;z-index:26}
+  body.mobile-menu-open #mobile-shade{display:block}
+  #chatbar{display:none!important;position:fixed;left:8px;right:8px;top:auto;bottom:calc(var(--keyboard-bottom, 0px) + 9px + env(safe-area-inset-bottom));width:auto;transform:none;z-index:60!important;padding:10px 8px 8px;flex-wrap:wrap;gap:7px;background:#194a47fa;border-radius:18px}
+  body.mobile-chat-open #chatbar{display:flex!important}
+  #mobile-chat-close{display:block;flex:0 0 38px;align-self:center;border-radius:10px;background:#fff1da;color:#315c4e;padding:7px;font-size:20px}
+  #chatstate{position:static;order:-1;flex:1 1 calc(100% - 48px);padding:5px 7px;line-height:1.2}
+  #chatname{flex:0 0 72px;width:72px}#chatmessage{flex:1 1 100px}#sendchat{flex:0 0 auto}
+  body.mobile-chat-open #mobile-chat-toggle{display:none}
+  body.mobile-chat-open #mobile-dock,body.mobile-chat-open #pad{display:none}
+  #notice{bottom:calc(153px + env(safe-area-inset-bottom));font-size:13px;max-width:84vw;padding:8px 12px;z-index:22}
+  #action{bottom:calc(154px + env(safe-area-inset-bottom));z-index:21;font-size:13px;padding:10px 16px}
+  #homebar{max-width:calc(100vw - 18px);top:calc(env(safe-area-inset-top) + 47px);z-index:9}
+  #homebar b{font-size:11px}#homebar button{padding:7px;font-size:11px}
+  #modal{z-index:70!important;align-items:flex-end!important;padding:0!important}
+  #modal .panel{width:100vw!important;max-width:none!important;max-height:calc(90dvh - env(safe-area-inset-top))!important;border-radius:22px 22px 0 0!important;padding:18px 16px calc(20px + env(safe-area-inset-bottom))!important}
+}
+
+/* Mobile UI B: keep notices away from the avatar, chat controls and dock. */
+@media(max-width:680px){
+ #notice{top:calc(env(safe-area-inset-top) + 57px)!important;bottom:auto!important;max-width:calc(100vw - 26px)!important;font-size:13px!important;padding:9px 13px!important;z-index:25!important;}
+ #notice.pet-celebrate{font-size:15px!important}
+}
+
+/* Cafe V1: compact indoor controls with room for the existing chat dock. */
+#cafeseats,#cafeorder{background:#fff3d5!important;color:#30594d!important}
+@media(max-width:680px){#homebar{left:8px;right:8px;transform:none;justify-content:space-around;gap:3px;flex-wrap:wrap;padding:7px}#homebar b{display:none}#homebar button{padding:9px 7px!important;font-size:11px!important}}
+.cafe-seat-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.cafe-seat-picker button{border-radius:13px;padding:13px 7px;background:#e5f0e6;color:#245b4c;font-weight:700}
+.cafe-seat-picker button:disabled{opacity:.45;cursor:not-allowed}
+.cafe-menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 14px;margin:7px 0;border-radius:12px;background:#edf4e6;color:#2b5a4e;font-weight:650}
+
+/* Pier fishing overlay: fixed relative to viewport, separate from camera and dock. */
+#fishpanel[hidden],#fishcelebrate[hidden]{display:none!important}
+#fishpanel{position:fixed;z-index:66;right:clamp(95px,13vw,245px);left:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(370px,calc(100vw - 26px));max-height:78dvh;overflow:auto;background:#fffdf5;border:2px solid #fff;border-radius:20px;padding:15px;box-shadow:0 14px 50px #143b366b;color:#294e43;user-select:none}
+.fish-head{display:flex;justify-content:space-between;align-items:center;gap:7px}.fish-head button{background:#e6eee4;border-radius:9px;padding:7px;color:#315e50;font-weight:700}
+#fish-instruction{text-align:center;font-size:14px;font-weight:700;margin:13px 0}.fish-label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin:11px 0 5px}
+.fish-meter{height:24px;border-radius:14px;display:flex;position:relative;overflow:visible;border:2px solid #fff;box-shadow:0 1px 5px #516b5270}.fish-cold{width:25%;background:#8dc6df;border-radius:10px 0 0 10px}.fish-good{width:50%;background:#89c98a}.fish-danger{width:25%;background:#e88877;border-radius:0 10px 10px 0}#fish-marker{position:absolute;z-index:1;top:-6px;bottom:-6px;width:4px;background:#163b36;border:1px solid white;border-radius:5px;transform:translateX(-50%)}
+.fish-progress{background:#e2eade;border-radius:10px;overflow:hidden;height:10px}.fish-progress span{display:block;height:100%;width:0;background:#4eaa91;transition:width .12s linear}
+#fish-press{display:block;width:100%;min-height:61px;margin:14px 0 8px;border-radius:15px;background:#f4ca74;color:#244941;font-size:16px;font-weight:800;touch-action:none;-webkit-touch-callout:none;user-select:none}#fish-press:disabled{opacity:.6}#fishpanel small{display:block;text-align:center;color:#71867b;font-size:11px}
+body.fishing-active #action,body.fishing-active #pad{display:none!important}
+#fishcelebrate{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:#163d35bc;padding:20px;cursor:pointer;touch-action:manipulation}
+.fish-joy{width:min(400px,95vw);text-align:center;background:linear-gradient(160deg,#fff5d2,#fffef2 65%,#e0f4e6);padding:27px 15px;border:4px solid #fff;border-radius:27px;box-shadow:0 0 40px #fff0a7a0;animation:fishJoy .5s cubic-bezier(.2,1.7,.4,1) both}
+.fish-joy h2{font-size:29px;color:#b56a25;margin:0 0 7px}.fish-joy h3{font-size:23px;margin:9px 0;color:#315947}#fish-result-icon{font-size:82px;filter:drop-shadow(0 7px 5px #568e6c55)}#fish-result-size{font-size:32px;color:#ae5e31}#fish-result-grade{color:#9b7531;font-weight:800}.fish-joy small{color:#668075}.fish-spark{font-size:24px;color:#f0ad3a;animation:fishSpark 1.3s ease-in-out infinite alternate}
+@keyframes fishJoy{from{opacity:0;transform:scale(.72) rotate(-3deg)}to{opacity:1;transform:scale(1) rotate(0)}}@keyframes fishSpark{from{transform:scale(.9);opacity:.65}to{transform:scale(1.15);opacity:1}}
+.fish-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.fish-tile{background:#f1f5ec;border:1px solid #d4e5d8;border-radius:12px;padding:9px;display:flex;align-items:center;gap:8px;min-width:0}.fish-tile b{font-size:12px}.fish-tile small{display:block;font-size:10px;color:#758477;word-wrap:break-word}.fish-icon{font-size:29px;flex:0 0 35px}.fish-icon.silhouette{filter:brightness(0);opacity:.37}
+@media(max-width:680px){#fishpanel{left:50%;right:auto;top:auto;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 26px);max-height:60dvh;padding:13px}#fish-press{min-height:65px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.fish-joy,.fish-spark{animation:none}}
+
+/* Fishing animation: hand-drawn water and fish. No images or audio assets required. */
+#fish-scene{display:block;width:100%;height:auto;aspect-ratio:32/13;margin:10px auto 5px;border-radius:14px;box-shadow:inset 0 0 0 1px #ffffff90;background:#74c5dd;pointer-events:none}
+@media(max-width:680px){#fish-scene{max-height:145px;object-fit:contain}#fish-instruction{margin:7px 0!important}}
 </style></head><body>
 <canvas id="world" aria-label="歩けるセントラル広場"></canvas>
 <div id="brand"><b>🌿 Online Village</b><small>開発チーム版 Ver.2 · 暫定公開</small></div>
 <div id="hint" class="pill">地面をタップして歩く · WASDでも移動</div>
 <div id="notice"></div><button id="action"></button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="pets">🐾 どうぶつ</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
-<form id="chatbar" autocomplete="off"><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
-<div id="chatbubbles" aria-live="polite"></div>
+
+<div id="fishpanel" hidden role="dialog" aria-label="釣りゲーム">
+ <div class="fish-head"><b>🎣 大桟橋の魚釣り</b><button id="fish-exit" type="button">× やめる</button></div>
+ <canvas id="fish-scene" width="640" height="260" role="img" aria-label="釣りの様子。水面のウキと水中で暴れる魚のアニメーション"></canvas>
+ <p id="fish-instruction" aria-live="polite">アタリを待とう</p>
+ <div class="fish-label">引き寄せ <span id="fish-tension">39%</span></div>
+ <div class="fish-meter"><div class="fish-cold"></div><div class="fish-good"></div><div class="fish-danger"></div><i id="fish-marker"></i></div>
+ <div class="fish-label">釣り上げまで</div><div class="fish-progress"><span id="fish-fill"></span></div>
+ <button id="fish-press" type="button">ウキが沈んだらタップ！</button>
+ <small>最初のHITで1回タップ → 緑の範囲を長押しで維持。押しすぎると糸が切れます。</small>
+</div>
+<div id="fishcelebrate" hidden tabindex="0" role="button" aria-label="釣果を閉じる">
+ <div class="fish-joy" aria-live="polite"><div class="fish-spark">✦ ✧ ✨ ✦</div><h2 id="fish-result-title"></h2><div id="fish-result-icon"></div><h3 id="fish-result-species"></h3><strong id="fish-result-size"></strong><p id="fish-result-grade"></p><small>タップ／クリックで閉じる</small></div>
+</div>
+<div id="mobile-shade"></div>
+<div id="mobile-dock" aria-label="スマホ用メニュー">
+<button type="button" id="mobile-map"><span class="mi">🗺️</span>MAP</button>
+<button type="button" id="mobile-board"><span class="mi">📣</span>掲示板<span id="mobile-unread" class="count" hidden>0</span></button>
+<button type="button" id="mobile-tram"><span class="mi">🚋</span>電車</button>
+<button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
+</div>
+<button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="profile-open" type="button">👤 プロフィール</button><button id="resident-auth" type="button">🔑 住民登録／ログイン</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
+<div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
 /* Send handler intentionally separate from game engine so errors elsewhere cannot disable chat. */
 #chatbar{z-index:20!important}
@@ -99,6 +195,8 @@
 (()=>{'use strict';
 const cv=document.getElementById('world'),g=cv.getContext('2d');const $=x=>document.getElementById(x);const TAU=2*Math.PI;
 const world={w:7800,h:4800};const OFFSET={x:2600,y:1500};const pedestrianSpeed=190;let vw=innerWidth,vh=innerHeight,dpr=1,zoom=.78,scene='outdoor',edit=false,gameTime=0,last=performance.now(),tramPassenger=false,camera={x:3900,y:2500},routeTarget=null,routePath=[],keys=new Set(),dragFurniture=null,pad={x:0,y:0,active:false},near=null,tramStopId=-1;
+const FISH_SPECIES=[{"id":"aji","name":"アジ","icon":"🐟","star":1,"min":12,"max":42},{"id":"iwashi","name":"イワシ","icon":"🐟","star":1,"min":8,"max":28},{"id":"saba","name":"サバ","icon":"🐟","star":1,"min":20,"max":55},{"id":"kisu","name":"キス","icon":"🐟","star":1,"min":10,"max":32},{"id":"haze","name":"ハゼ","icon":"🐟","star":1,"min":8,"max":28},{"id":"mebaru","name":"メバル","icon":"🐠","star":2,"min":14,"max":38},{"id":"kasago","name":"カサゴ","icon":"🐠","star":2,"min":12,"max":45},{"id":"karei","name":"カレイ","icon":"🐟","star":2,"min":22,"max":65},{"id":"tachiuo","name":"タチウオ","icon":"🐟","star":2,"min":60,"max":145},{"id":"fugu","name":"フグ","icon":"🐡","star":2,"min":14,"max":55},{"id":"suzuki","name":"スズキ","icon":"🐟","star":3,"min":35,"max":100},{"id":"madai","name":"マダイ","icon":"🐠","star":3,"min":28,"max":100},{"id":"hirame","name":"ヒラメ","icon":"🐟","star":3,"min":30,"max":110},{"id":"buri","name":"ブリ","icon":"🐟","star":3,"min":45,"max":140},{"id":"katsuo","name":"カツオ","icon":"🐟","star":3,"min":35,"max":95},{"id":"maguro","name":"マグロ","icon":"🐟","star":4,"min":80,"max":250},{"id":"manta","name":"マンタ","icon":"🐟","star":4,"min":130,"max":370},{"id":"coelacanth","name":"シーラカンス","icon":"🐟","star":5,"min":100,"max":220},{"id":"whaleshark","name":"ジンベエザメ","icon":"🦈","star":5,"min":450,"max":1100},{"id":"otter","name":"ラッコ","icon":"🦦","star":5,"min":65,"max":125}];
+const FISH_TRASH=[{"id":"boot","name":"長靴","icon":"🥾"},{"id":"can","name":"空き缶","icon":"🥫"},{"id":"bottle","name":"ペットボトル","icon":"🧴"},{"id":"seaweed","name":"からまった海藻","icon":"🌿"},{"id":"tire","name":"古タイヤ","icon":"🛞"}];
 const player={x:3940,y:2710,r:17};const fountain={x:1310,y:860};const cafe={x:1695,y:605,w:320,h:250,door:{x:1695,y:783}};const station={x:840,y:605,w:355,h:265,door:{x:845,y:794}};const stations=[{name:'工業',x:1120,y:1320},{name:'商業',x:3670,y:1050},{name:'観光名所',x:6460,y:1450},{name:'自然・レジャー',x:6730,y:3680},{name:'イベント広場',x:3920,y:4020},{name:'交通・物流',x:1050,y:3630},{name:'セントラル広場',x:3680,y:3040}];
 const trackControl=[[1050,2000],[980,1150],[1980,720],[3640,660],[5330,790],[6820,1440],[6990,2900],[6660,3820],[5280,4230],[3800,4320],[2200,4100],[960,3670],[870,2650],[1850,2300],[2680,2650],[3650,3190],[4720,2830],[5340,2150],[4640,1390],[3300,1390],[2210,1810]];
 const trees=[[480,360,1],[565,300,1],[650,370,2],[2020,355,1],[2125,370,2],[2240,450,1],[2240,710,1],[2190,1230,1],[2040,1370,1],[1840,1380,2],[520,1310,2],[660,1400,1],[820,1310,1],[960,1440,2],[1460,1450,1],[890,400,2],[1760,280,1],[1430,240,2],[1160,245,1],[1040,460,2]];
@@ -222,12 +320,37 @@ function nextStopFor(tram){const index=stopOrder.indexOf(tram.stop);return stopO
 const trams=[{id:1,u:stopUs[6],dir:1,speed:330,wait:3,stop:6,x:0,y:0,angle:0},
              {id:2,u:stopUs[2],dir:-1,speed:330,wait:3,stop:2,x:0,y:0,angle:0}];
 let boardedTram=null,waitingForTramAt=null;
-function advanceTram(tram,dt){if(tram.wait>0){tram.wait=Math.max(0,tram.wait-dt)}else{
- const next=nextStopFor(tram);
- const dist=(tram.dir===1?(stopUs[next]-tram.u+1)%1:(tram.u-stopUs[next]+1)%1)*length;
- if(dist<4){tram.u=stopUs[next];tram.stop=next;tram.wait=4.7}
- else tram.u=(tram.u+tram.dir*Math.min(tram.speed*dt,dist/2)/length+1)%1;
- }let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;}
+// Both browsers use the same UTC-derived phase. Joining later never resets the trams.
+// This timetable is deliberately client-deterministic so the current backend needs no changes.
+const TRAM_DWELL_SECONDS=5;
+function tramStopDistance(from,to,dir){
+ return ((dir===1?(stopUs[to]-stopUs[from]+1):(stopUs[from]-stopUs[to]+1))%1)*length;
+}
+function timedTram(tram,nowSeconds){
+ const order=stopOrder,initial=tram.id===1?6:2,start=order.indexOf(initial),dir=tram.dir;
+ const route=[];let total=0;
+ for(let i=0;i<order.length;i++){
+  const stop=order[(start+i*dir+order.length*2)%order.length];
+  const next=order[(start+(i+1)*dir+order.length*3)%order.length];
+  const meters=tramStopDistance(stop,next,dir),drive=meters/tram.speed;
+  route.push({stop,next,drive,meters});total+=TRAM_DWELL_SECONDS+drive;
+ }
+ // All users receive the same tram position even when they enter the village at different times.
+ let phase=((nowSeconds%total)+total)%total;
+ for(const leg of route){
+  if(phase<TRAM_DWELL_SECONDS){
+   tram.stop=leg.stop;tram.wait=TRAM_DWELL_SECONDS-phase;tram.u=stopUs[leg.stop];break;
+  }
+  phase-=TRAM_DWELL_SECONDS;
+  if(phase<leg.drive){
+   tram.stop=leg.stop;tram.wait=0;
+   tram.u=(stopUs[leg.stop]+dir*(phase*tram.speed/length)+1)%1;break;
+  }
+  phase-=leg.drive;
+ }
+ const pos=railAt(tram.u);tram.x=pos.x;tram.y=pos.y;tram.angle=pos.angle;
+}
+function advanceTram(tram,dt){timedTram(tram,Date.now()/1000)}
 function paintRails(){line(rail,'#5e685f',30);line(rail,'#e7dfc9',25);line(rail,'#ad9379',14);line(rail,'#e4e4df',3);for(let i=0;i<rail.length;i+=5){let p=rail[i],q=rail[(i+1)%rail.length],a=Math.atan2(q[1]-p[1],q[0]-p[0])+Math.PI/2;line([[p[0]-Math.cos(a)*11,p[1]-Math.sin(a)*11],[p[0]+Math.cos(a)*11,p[1]+Math.sin(a)*11]],'#745c4b',6)}for(let s of stations){let u=closestRail(s.x,s.y),p=railAt(u);ell(p.x,p.y+10,59,24,'#53664c44');ell(p.x,p.y,55,19,'#f6ecc9');ell(p.x,p.y,41,14,'#fff9dd');g.save();g.translate(p.x,p.y);g.rotate(p.angle);line([[-33,-4],[33,-4]],'#fff6df',5);g.restore()}}
 function paintTram(tram){let p=railAt(tram.u);tram.x=p.x;tram.y=p.y;tram.angle=p.angle;g.save();g.translate(p.x,p.y);g.rotate(Math.cos(p.angle)<0?p.angle+Math.PI:p.angle);ell(0,17,72,17,'#273e3a4c');rr(-61,-26,122,48,14,'#983f2b','#fff6e0',5);rr(-57,-34,114,44,12,'#eacb8b','#80573f',4);rr(-44,-29,23,24,3,'#9dcfdb');rr(-13,-29,28,24,3,'#9dcfdb');rr(25,-29,21,24,3,'#9dcfdb');rr(-57,11,114,8,2,'#cc674c');for(let x of [-45,45])ell(x,21,8,8,'#343e40');rr(-61,-6,6,10,2,'#ffe9ad');rr(55,-7,7,10,2,'#fff6cb');g.restore()}
 function flowerBed(x,y,scale=1){g.save();g.translate(x,y);g.scale(scale,scale);ell(0,0,62,32,'#719a62');ell(0,-7,58,25,'#8ab977');for(let i=0;i<13;i++){let a=i*2.4,r=9+Math.sqrt(i)*12;ell(Math.cos(a)*r,Math.sin(a)*r*.4-10,5,5,['#f9cf89','#f7a4b4','#fff3d7'][i%3])}g.restore()}
@@ -339,11 +462,24 @@ function sceneOut(){zoneGround();paintRails();
  objects.push({y:1420,fn:()=>shopStall(1070,1390,'#e9a5b1','花と雑貨')},{y:1450,fn:()=>shopStall(1630,1420,'#abd69d','森のパン')},{y:fountain.y,fn:fountainShape});
  objects.sort((a,b)=>a.y-b.y).forEach(o=>o.fn());g.restore();
  for(const tram of trams)paintTram(tram);for(const p of petState)paintPet(p);
- if(!tramPassenger)avatar(player.x,player.y);
+ avatar(player.x,tramPassenger?player.y-60:player.y);
  paintChatParticipants();
 }
 
-function avatar(x,y){ell(x,y+23,26,8,'#344f3b44');ell(x,y-5,28,30,'#fff9ec');ell(x,y-6,22,22,'#f7cb9b');ell(x-7,y-8,2,3,'#4c4136');ell(x+7,y-8,2,3,'#4c4136');g.beginPath();g.arc(x,y-4,6,.25,Math.PI-.25);g.strokeStyle='#a65b55';g.lineWidth=2;g.stroke();ell(x-19,y-1,4,4,'#f2a0a0');ell(x+19,y-1,4,4,'#f2a0a0');polygon([[x-21,y-17],[x,y-36],[x+19,y-17]],'#865f4b');rr(x-6,y+22,12,9,3,'#668d7c')}
+// Draw the chosen profile JPEG as a clipped circle, or use the original character.
+const avatarImages=new Map();let myAvatarData='';const AVATAR_STORAGE_KEY='online_village_v2_avatar_jpeg';
+function cacheAvatar(id,data){
+ if(!data||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data)){avatarImages.delete(id);return}
+ const img=new Image();img.onload=()=>{avatarImages.set(id,img)};img.onerror=()=>avatarImages.delete(id);img.src=data;
+}
+function avatar(x,y,avatarId='__me__'){
+ const img=avatarImages.get(avatarId);
+ if(img&&img.complete&&img.naturalWidth){
+  g.save();ell(x,y+25,26,8,'#344f3b44');g.beginPath();g.arc(x,y-9,29,0,TAU);g.clip();g.drawImage(img,x-29,y-38,58,58);g.restore();
+  g.beginPath();g.arc(x,y-9,29,0,TAU);g.lineWidth=3;g.strokeStyle='#fff9ec';g.stroke();
+  rr(x-7,y+22,14,8,4,'#668d7c');return;
+ }
+ell(x,y+23,26,8,'#344f3b44');ell(x,y-5,28,30,'#fff9ec');ell(x,y-6,22,22,'#f7cb9b');ell(x-7,y-8,2,3,'#4c4136');ell(x+7,y-8,2,3,'#4c4136');g.beginPath();g.arc(x,y-4,6,.25,Math.PI-.25);g.strokeStyle='#a65b55';g.lineWidth=2;g.stroke();ell(x-19,y-1,4,4,'#f2a0a0');ell(x+19,y-1,4,4,'#f2a0a0');polygon([[x-21,y-17],[x,y-36],[x+19,y-17]],'#865f4b');rr(x-6,y+22,12,9,3,'#668d7c')}
 function screenToWorld(sx,sy){return{x:(sx-vw/2)/zoom+camera.x,y:(sy-vh/2)/zoom+camera.y}}
 function within(x,y,rect,pad=0){return x>rect.x-rect.w/2-pad&&x<rect.x+rect.w/2+pad&&y>rect.y-rect.h*.65-pad&&y<rect.y+rect.h*.4+pad}
 // PLAYABLE 08: water and buildings are solid, and automatic travel uses A* waypoints.
@@ -395,7 +531,7 @@ function move(dt){let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('
  else if(routeTarget){routeTarget=null;routePath=[];toast('通路が見つからず停止しました。別の場所を指定してください。')}}}
 function boardLocalTram(t){
  tramPassenger=true;boardedTram=t;waitingForTramAt=null;routeTarget=null;routePath=[];
- player.x=t.x;player.y=t.y;toast('🚋 ご乗車ありがとうございます。次の停留所までおくつろぎください。');
+ player.x=t.x;player.y=t.y;sendRealtime({type:'tram',action:'board',tram_id:t.id,x:player.x/world.w,y:player.y/world.h});toast('🚋 ご乗車ありがとうございます。次の停留所までおくつろぎください。');
 }
 function nearestAction(){if(scene!=='outdoor')return null;
  if(tramPassenger&&boardedTram){const t=boardedTram;
@@ -403,6 +539,7 @@ function nearestAction(){if(scene!=='outdoor')return null;
      tramPassenger=false;boardedTram=null;waitingForTramAt=null;
      const target=stations[t.stop];player.x=target.x;player.y=target.y+60;
      if(solid(player.x,player.y)){player.x=t.x+60;player.y=t.y+90}
+     sendRealtime({type:'tram',action:'leave',x:player.x/world.w,y:player.y/world.h});
      toast('ご利用ありがとうございました。またのご乗車をお待ちしています。')}};
    return null;
  }
@@ -422,14 +559,14 @@ function nearestAction(){if(scene!=='outdoor')return null;
    }};
  }
  if(Math.hypot(player.x-4070,player.y-3860)<155)return{text:'🎡 観覧車に乗る',fn:()=>showFerrisRide()};
- if(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<125)return{text:'🌊 大桟橋から海を眺める',fn:()=>toast('潮風が気持ちいいですね。遠くには船が見えます。')};
+ if(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<125)return{text:'🎣 大桟橋で釣りをする',fn:fishStart};
  if(Math.hypot(player.x-3990,player.y-2155)<180)return{text:'🕰️ 時計塔を見る',fn:()=>toast('セントラルの時計塔。街の待ち合わせ場所です。')};
  const pet=petNear(player.x,player.y,118);if(pet)return{text:'🐾 '+pet.name+'をなでる',fn:()=>petInteract(pet)};
  if(Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<125)return{text:'☕ カフェに入る',fn:()=>enterCafe()};
  if(Math.hypot(player.x-(station.door.x+OFFSET.x),player.y-(station.door.y+OFFSET.y))<120)return{text:'🏛️ 駅舎を眺める',fn:()=>toast('レトロな中央駅です。駅前から電車に乗れます。')};
  return null;
 }
-function updateAction(){near=nearestAction();$('action').classList.toggle('visible',!!near);if(near)$('action').textContent=near.text}
+function updateAction(){if(scene==='interior'){near=mySeat?{text:'☕ 注文する',fn:showCafeOrder}:{text:'🪑 席に座る',fn:showCafeSeats};$('action').classList.add('visible');$('action').textContent=near.text;return}near=nearestAction();$('action').classList.toggle('visible',!!near);if(near)$('action').textContent=near.text}
 let toastTimer;function toast(msg,celebrate=false){const n=$('notice');n.classList.remove('pet-celebrate');n.textContent=msg;n.style.display='block';if(celebrate){void n.offsetWidth;n.classList.add('pet-celebrate')}clearTimeout(toastTimer);toastTimer=setTimeout(()=>{n.style.display='none';n.classList.remove('pet-celebrate')},celebrate?2500:3400)}
 
 function showFerrisRide(){
@@ -440,14 +577,45 @@ function showFerrisRide(){
   const b=document.createElement('button');b.textContent='景色を楽しむ ✓';b.className='board-submit';b.onclick=()=>{close();toast('🎡 ご乗車ありがとうございました！',true)};body.append(b);
  });
 }
-function enterCafe(){scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナー試験モード':'店内：見学モード（編集はオーナーのみ）';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。見学モードです。')}
-function exitCafe(){scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y-185;$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
+
+// Cafe V1: four shared seats, simple orders, and the village's first non-AI shopkeeper BOT.
+const CAFE_SEATS=[{id:'1',x:392,y:458,label:'窓側テーブル・左'},{id:'2',x:528,y:458,label:'窓側テーブル・右'},
+ {id:'3',x:652,y:473,label:'奥テーブル・左'},{id:'4',x:788,y:473,label:'奥テーブル・右'}];
+const CAFE_ITEMS={coffee:['☕','コーヒー'],latte:['🥛','カフェラテ'],tea:['🫖','紅茶'],cake:['🍰','ショートケーキ'],pudding:['🍮','プリン']};
+let cafeSeats={},mySeat=null,cafeBotLines=[],cafeBotSequence=0;
+function cafeSeatOf(id){return CAFE_SEATS.find(s=>s.id===id)}
+function cafeBotSay(message){if(scene!=='interior')return;const id='cafe-bot-'+(++cafeBotSequence);cafeBotLines.push({id,text:message,at:Date.now()});if(cafeBotLines.length>2)cafeBotLines.shift()}
+function updateCafeState(data){cafeSeats=data||{};const mine=Object.entries(cafeSeats).find(([,s])=>s.id===chatId);mySeat=mine?.[0]||null;
+ if(scene==='interior'&&mySeat){const s=cafeSeatOf(mySeat);if(s){player.x=s.x;player.y=s.y}}}
+function seatedPosition(id){const pair=Object.entries(cafeSeats).find(([,seat])=>seat.id===id);return pair?cafeSeatOf(pair[0]):null}
+function showCafeSeats(){if(scene!=='interior')return;modal('🪑 カフェの席','座席はオンラインで共有。空いている席を選んでください。',root=>{
+  const grid=document.createElement('div');grid.className='cafe-seat-picker';for(const s of CAFE_SEATS){const seat=cafeSeats[s.id],taken=seat&&seat.id!==chatId,b=document.createElement('button');b.textContent=(taken?'🔒 ':'🪑 ')+s.label+(taken?'（使用中）':mySeat===s.id?'（自分）':'');b.disabled=!!taken;b.onclick=()=>{sendRealtime({type:'cafe',action:'sit',seat:s.id});close();cafeBotSay('お席へどうぞ。ご注文も承ります ☕')};grid.append(b)}root.append(grid);
+  if(mySeat){const stand=document.createElement('button');stand.className='board-submit';stand.textContent='立ち上がる';stand.style.marginTop='12px';stand.onclick=()=>{sendRealtime({type:'cafe',action:'stand'});close()};root.append(stand)}
+})}
+function showCafeOrder(){if(scene!=='interior')return;if(!mySeat){toast('まず席に座ってください。');showCafeSeats();return}
+ modal('☕ ご注文をどうぞ','まちのカフェの店員BOTがご用意します。料金や在庫はまだありません。',root=>{
+ const list=document.createElement('div');list.className='cafe-menu';for(const [key,[emoji,label]] of Object.entries(CAFE_ITEMS)){let b=document.createElement('button');b.textContent=emoji+' '+label;b.onclick=()=>{sendRealtime({type:'cafe',action:'order',item:key});close()};list.append(b)}root.append(list);
+ const done=document.createElement('button');done.className='board-submit';done.textContent='食べ終わる・飲み終わる';done.onclick=()=>{sendRealtime({type:'cafe',action:'finish'});cafeBotSay('ありがとうございました。またどうぞ！');close()};root.append(done)
+ })}
+function paintCafeObjects(){
+ // Shopkeeper is a quiet NPC, not a real player nor a paid AI model.
+ g.save();ell(765,190,30,8,'#344f3b35');rr(735,115,60,68,15,'#9fc5b4','#f7eed8',3);ell(765,109,27,27,'#f5caa8');ell(756,106,2,2,'#473f39');ell(774,106,2,2,'#473f39');text('店員BOT',765,71,13,'#416157',600);g.restore();
+ for(const s of CAFE_SEATS){ell(s.x,s.y+20,30,13,'#b7a18e');rr(s.x-24,s.y+1,48,18,8,'#c99e73');}
+ for(const [seatId,occupant] of Object.entries(cafeSeats)){const seat=cafeSeatOf(seatId);if(!seat)continue;
+ const item=CAFE_ITEMS[occupant.item];if(item)text(item[0],seat.x,seat.y-54,32,'#5a463c');
+ }
+ const own=seatedPosition(chatId);if(own&&scene==='interior')avatar(own.x,own.y,'__me__');
+ const recent=cafeBotLines.filter(m=>Date.now()-m.at<4200).slice(-1)[0];if(recent){g.save();rr(720,27,340,49,16,'#ffffff','#b3d3c6',2);text(recent.text,890,57,15,'#285449',500);g.restore()}
+}
+$('cafeseats').onclick=showCafeSeats;$('cafeorder').onclick=showCafeOrder;
+function enterCafe(){mySeat=null;sendRealtime({type:'scene',scene:'cafe'});scene='interior';tramPassenger=false;edit=false;routeTarget=null;routePath=[];player.x=540;player.y=620;camera.x=550;camera.y=500;$('homebar').classList.add('visible');$('edit').style.display=ownerPreview?'':'none';$('brand').style.display='none';$('hint').textContent=ownerPreview?'店内：オーナーデモ':'店内：席を選んで注文できます';$('action').classList.remove('visible');toast(ownerPreview?'☕ オーナーデモ：家具を編集できます。':'☕ 店内へようこそ。');cafeBotSay('いらっしゃいませ！ お好きな席へどうぞ ☕')}
+function exitCafe(){if(mySeat)sendRealtime({type:'cafe',action:'stand'});mySeat=null;sendRealtime({type:'scene',scene:'outdoor'});scene='outdoor';edit=false;player.x=cafe.door.x+OFFSET.x;player.y=cafe.door.y+OFFSET.y+82;camera.x=player.x;camera.y=player.y+(vw<=680?35:-185);$('homebar').classList.remove('visible');$('brand').style.display='block';$('hint').textContent='地面をタップして歩く · WASDでも移動';toast('広場へ戻りました。')}
 const roomW=1100,roomH=840;function room(){g.fillStyle='#d7c6ad';g.fillRect(0,0,roomW,roomH);for(let i=0;i<roomW;i+=90)for(let j=0;j<roomH;j+=74){g.fillStyle=(i/90+j/74)%2?'#eedbbc':'#e7d1af';g.fillRect(i+3,j+3,85,68)}
 rr(45,55,roomW-90,roomH-115,18,'#f9eddb','#ba9e75',13);for(let y=85;y<roomH-85;y+=70){line([[75,y],[roomW-75,y]],'#e3cfb2',2)}
 rr(68,85,125,250,12,'#d19b6c','#926d50',6);rr(83,105,95,220,4,'#775641');for(let i=0;i<6;i++)for(let j=0;j<3;j++)rr(92+i*13,117+j*68,9,51,2,['#bf694d','#e4b665','#7c9890'][j]);
 rr(890,83,145,250,12,'#c89a6f','#966747',5);rr(907,100,111,213,5,'#b2d7d1');text('CAFE',960,160,26,'#47675a',900);rr(400,110,310,110,12,'#9b7453','#f6e3b6',9);rr(445,130,210,62,6,'#f2d69d');text('☕ COFFEE & BOOKS',550,165,21,'#735440',800);
 rr(440,735,215,80,10,'#b3c6a9');rr(475,745,145,65,10,'#e0e7d3');text('出入口',547,780,18,'#456453',700);
-for(const f of furniture)paintFurniture(f);avatar(540,620);paintChatParticipants();
+for(const f of furniture)paintFurniture(f);paintCafeObjects();if(!mySeat)avatar(540,620);paintChatParticipants();
 if(edit){g.strokeStyle='#5ca788';g.lineWidth=4;g.setLineDash([14,7]);g.strokeRect(80,82,940,640);g.setLineDash([]);text('家具をドラッグして配置変更 · 保存は自動',550,45,22,'#386a56')}
 }
 function paintFurniture(f){let {x,y}=f;ell(x,y+25,65,22,'#56422b30');if(f.type==='table'){rr(x-56,y-25,112,55,27,'#b18c6b','#6a6f59',6);ell(x,y-12,18,8,'#f7f0da');text('☕',x,y-14,26)}else if(f.type==='sofa'){rr(x-90,y-48,180,88,18,'#789c92','#f7e6d0',9);rr(x-85,y-48,170,31,13,'#a9c9b4');rr(x-73,y-8,70,27,6,'#eac39f');rr(x+4,y-8,70,27,6,'#eac39f')}else{rr(x-17,y-10,34,40,5,'#bf8061');ell(x,y-42,43,45,'#77b484');ell(x+10,y-65,26,28,'#99cc8b')}}
@@ -456,8 +624,56 @@ function paintFurniture(f){let {x,y}=f;ell(x,y+25,65,22,'#56422b30');if(f.type==
 // Network transport reuses the existing /ws room. Offline file preview remains usable.
 const CHAT_LIFETIME=15000,CHAT_MAX_BUBBLES=6;
 const chatMessages=[];const otherResidents=new Map();
+// Each peer has a smoothed render position separate from latest network position.
+function newResident(p){
+ const x=Number(p.x)*world.w,y=Number(p.y)*world.h;
+ return {x,y,rx:x,ry:y,scene:p.scene||'outdoor',name:p.name||'参加者',
+         riding:!!p.riding,tram_id:p.tram_id||null};
+}
+function residentPosition(p){
+ if(p.riding&&p.tram_id){const tram=trams.find(t=>t.id===p.tram_id);
+   if(tram)return {x:tram.x,y:tram.y-60};}
+ return {x:p.rx??p.x,y:p.ry??p.y};
+}
+function smoothResidents(dt){
+ for(const p of otherResidents.values()){
+   const dist=Math.hypot(p.x-(p.rx??p.x),p.y-(p.ry??p.y));
+   // Teleports/scene switches snap; normal walking smooths rapidly (~100ms).
+   const blend=dist>400?1:1-Math.exp(-dt*11);
+   p.rx=(p.rx??p.x)+(p.x-(p.rx??p.x))*blend;
+   p.ry=(p.ry??p.y)+(p.y-(p.ry??p.y))*blend;
+ }
+}
+
 let chatSocket=null,chatId='',chatRetry=0,chatPosClock=0,chatState='offline';
 const chatNameEl=$('chatname'),chatMessageEl=$('chatmessage'),chatStateEl=$('chatstate');
+try{myAvatarData=localStorage.getItem(AVATAR_STORAGE_KEY)||'';cacheAvatar('__me__',myAvatarData)}catch{}
+function publishMyAvatar(){if(myAvatarData)sendRealtime({type:'avatar',avatar:myAvatarData})}
+async function jpegFromFile(file,maxSide,maxBytes){
+ if(!file||file.size>15*1024*1024)throw Error('15MB以下の画像を選んでください。');
+ const url=URL.createObjectURL(file);let im;
+ try{im=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('画像を読み込めません。JPEGまたはPNGなどを試してください。'));img.src=url})}
+ finally{URL.revokeObjectURL(url)}
+ if(!im.naturalWidth||!im.naturalHeight)throw Error('画像が読み込めません。');
+ for(let size=maxSide;size>=96;size=Math.round(size*.8)){
+  const scale=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+  const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);
+  for(const quality of [.78,.65,.50,.38]){
+   const data=c.toDataURL('image/jpeg',quality);
+   if(data.length<maxBytes*4/3)return data;
+  }
+ }
+ throw Error('画像を小さくできませんでした。別の画像をお試しください。');
+}
+$('avatarchoose').onclick=()=>$('avatarfile').click();
+$('avatarfile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{const data=await jpegFromFile(file,144,22000);myAvatarData=data;cacheAvatar('__me__',data);
+  try{localStorage.setItem(AVATAR_STORAGE_KEY,data)}catch{toast('画像は変更できましたが、この端末への保存に失敗しました。')}
+  publishMyAvatar();toast('🖼️ アイコンを変更しました！')
+ }catch(err){toast('画像を設定できません：'+err.message)}finally{e.target.value=''}
+});
 try{chatNameEl.value=localStorage.getItem('online_village_chat_name')||'よしお'}catch{}
 function chatStatus(v){chatState=v;chatStateEl.textContent=v==='online'?'🟢 みんなと会話中':v==='connecting'?'🟡 チャット接続中':'⚪ オフライン試遊（自分の吹き出しのみ）'}
 function cleanChatText(v){return String(v||'').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,80)}
@@ -467,18 +683,25 @@ function connectVillageChat(){
  if(!/^https?:$/.test(location.protocol)){chatStatus('offline');return;}
  chatStatus('connecting');
  const proto=location.protocol==='https:'?'wss:':'ws:';
- try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=main');}catch{chatStatus('offline');return}
- chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'})};
+ try{chatSocket=new WebSocket(proto+'//'+location.host+'/ws?room=team-v2&world=team-v2');}catch{chatStatus('offline');return}
+ chatSocket.onopen=()=>{chatStatus('online');chatRetry=0;sendRealtime({type:'name',name:chatNameEl.value.trim().slice(0,16)||'参加者'});publishMyAvatar()};
  chatSocket.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='welcome'){chatId=msg.id;otherResidents.clear();for(const p of msg.players||[]){if(p.id!==chatId)otherResidents.set(p.id,{x:Number(p.x)*world.w,y:Number(p.y)*world.h,scene:p.scene||'outdoor',name:p.name||'参加者'})}}
-  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,{x:Number(msg.x)*world.w,y:Number(msg.y)*world.h,scene:msg.scene||'outdoor',name:msg.name||'参加者'})}
-  else if(msg.type==='leave'){otherResidents.delete(msg.id)}
+  if(msg.type==='welcome'){chatId=msg.id;updateCafeState(msg.cafe_seats);otherResidents.clear();sendRealtime({type:'move',x:player.x/world.w,y:player.y/world.h});for(const p of msg.players||[]){if(p.id!==chatId){otherResidents.set(p.id,newResident(p));cacheAvatar(p.id,p.avatar)}}}
+  else if(msg.type==='join'&&msg.id!==chatId){otherResidents.set(msg.id,newResident(msg));cacheAvatar(msg.id,msg.avatar)}
+  else if(msg.type==='leave'){otherResidents.delete(msg.id);avatarImages.delete(msg.id)}
+  else if(msg.type==='cafe_state'){updateCafeState(msg.seats)}
+  else if(msg.type==='cafe_bot'){if(msg.id===chatId)cafeBotSay(msg.text)}
+  else if(msg.type==='cafe_error'){toast(msg.message||'座席を確保できませんでした')}
   else if(msg.type==='move'){let p=otherResidents.get(msg.id);if(p){p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h;p.scene=msg.scene||p.scene}}
-  else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=Number(msg.x)*world.w;p.y=Number(msg.y)*world.h}}
+  else if(msg.type==='tram'){let p=otherResidents.get(msg.id);if(p){p.riding=!!msg.riding;p.tram_id=msg.tram_id||null;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
+  else if(msg.type==='scene'){let p=otherResidents.get(msg.id);if(p){p.scene=msg.scene;p.x=p.rx=Number(msg.x)*world.w;p.y=p.ry=Number(msg.y)*world.h}}
   else if(msg.type==='name'){let p=otherResidents.get(msg.id);if(p)p.name=msg.name}
+  else if(msg.type==='avatar'&&msg.id!==chatId){cacheAvatar(msg.id,msg.avatar)}
+   else if(msg.type==='fish_result'){if(msg.id===chatId)fishReceive(msg)}
+  else if(msg.type==='fish_error'){if(msg.id===chatId&&fishPending){fishPending=false;fishStop();toast('釣り上げ失敗：'+(msg.message||'場所と接続状態を確認してください'))}}
   else if(msg.type==='chat'){if(msg.id!==chatId)rememberChat(msg.id,msg.text)};
  };
- chatSocket.onclose=()=>{chatStatus('offline');chatId='';otherResidents.clear();if(chatRetry++<4)setTimeout(connectVillageChat,Math.min(25000,3000*chatRetry))};
+ chatSocket.onclose=()=>{chatStatus('offline');chatId='';for(const id of otherResidents.keys())avatarImages.delete(id);otherResidents.clear();setTimeout(connectVillageChat,Math.min(25000,3000*Math.min(++chatRetry,8)))};
  chatSocket.onerror=()=>{chatStatus('offline')};
 }
 window.addEventListener('village-chat15-send',e=>{
@@ -491,9 +714,9 @@ window.addEventListener('village-chat15-send',e=>{
   if(chatState==='online'){sendRealtime({type:'name',name:n});sendRealtime({type:'chat',text:txt})}
 });
 chatNameEl.addEventListener('change',()=>{const n=chatNameEl.value.trim().slice(0,16)||'参加者';try{localStorage.setItem('online_village_chat_name',n)}catch{};sendRealtime({type:'name',name:n})});
-function chatHeartbeat(dt){chatPosClock+=dt;if(chatPosClock<.13)return;chatPosClock=0;if(chatState!=='online'||!chatId)return;
+function chatHeartbeat(dt){chatPosClock+=dt;if(chatPosClock<.10)return;chatPosClock=0;if(chatState!=='online'||!chatId)return;
  // Old server has its own collision map; movements rejected by that map may appear delayed to other people.
- if(scene==='outdoor'&&!tramPassenger)sendRealtime({type:'move',x:Math.max(0,Math.min(1,player.x/world.w)),y:Math.max(0,Math.min(1,player.y/world.h))});
+ if(scene==='outdoor')sendRealtime({type:'move',x:Math.max(0,Math.min(1,player.x/world.w)),y:Math.max(0,Math.min(1,player.y/world.h))});
 }
 function speechBubble(x,y,message){
  const maxW=226,fontSize=17,pad=12,lineH=23;
@@ -522,22 +745,33 @@ function paintDOMChatBubbles(){
  }
  const live=new Set();
  for(const [k,entries] of group){
-   // Newest bubble closest to the avatar; older ones rise above it.
+   // Stack by actual bubble height, leaving only a small, consistent gap.
+   // This also avoids overlap when a message wraps to multiple lines.
+   let stackedHeight=0;
    entries.reverse().forEach(({m,mine,peer},stack)=>{
      const id=k+'_'+m.at+'_'+m.text;
-     const x=mine?(scene==='outdoor'?player.x:540):(scene==='outdoor'?peer.x:540);
-     const y=mine?(scene==='outdoor'?player.y:620):(scene==='outdoor'?peer.y:620);
+     const rp=mine?null:residentPosition(peer);
+     const seat=scene==='interior'?(mine?(mySeat?cafeSeatOf(mySeat):null):seatedPosition(m.id)):null;
+     const x=mine?(scene==='outdoor'?player.x:(seat?.x??540)):(scene==='outdoor'?rp.x:(seat?.x??540));
+     const y=mine?(scene==='outdoor'?(tramPassenger?player.y-60:player.y):(seat?.y??620)):(scene==='outdoor'?rp.y:(seat?.y??620));
      const sx=vw/2+(x-camera.x)*zoom;
-     const sy=vh/2+(y-camera.y)*zoom-(68*zoom)-(stack*91);
-     if(!mine&&(sx<12||sx>vw-12||sy<70||sy>vh-110))return;
-     const xx=Math.min(vw-95,Math.max(95,sx));
-     const yy=Math.min(vh-220,Math.max(105,sy));
+     // Stable, subtle horizontal sway: never randomize every animation frame.
+     let bubbleSeed=0;
+     for(let i=0;i<id.length;i++)bubbleSeed=((bubbleSeed*31)+id.charCodeAt(i))|0;
+     const sways=[0,-20,16,-11,23,-16];
+     const sway=stack===0?0:sways[(Math.abs(bubbleSeed)+stack)%sways.length];
      let elem=displayedChatNodes.get(id);
      if(!elem){
        elem=document.createElement('div');elem.className='chat-bubble'+(mine?' mine':'');
        elem.textContent=m.text;chatBubbleLayer.append(elem);displayedChatNodes.set(id,elem);
      }
      elem.classList.toggle('old',stack>0);
+     const bubbleHeight=elem.offsetHeight;
+     const sy=vh/2+(y-camera.y)*zoom-(60*zoom)-stackedHeight;
+     stackedHeight+=bubbleHeight+6; // Just 6px between neighboring bubbles.
+     if((!mine&&(sx<12||sx>vw-12||sy>vh-110)) || sy-bubbleHeight<72)return;
+     const xx=Math.min(vw-72,Math.max(72,sx+sway));
+     const yy=Math.min(vh-195,Math.max(bubbleHeight+72,sy));
      elem.style.left=xx+'px';elem.style.top=yy+'px';
      live.add(id);
    });
@@ -548,7 +782,7 @@ function paintDOMChatBubbles(){
 function paintChatParticipants(){
  // Draw distant residents only when the websocket knows them; names remain hidden by default.
  for(const [id,p] of otherResidents){if((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')){
- const x=scene==='outdoor'?p.x:540,y=scene==='outdoor'?p.y:620;avatar(x,y)
+ const pos=residentPosition(p);const seated=scene==='interior'?seatedPosition(id):null;const x=scene==='outdoor'?pos.x:(seated?.x??540),y=scene==='outdoor'?pos.y:(seated?.y??620);avatar(x,y,id)
  }}
 
 }
@@ -560,8 +794,8 @@ function frame(t){let dt=Math.min((t-last)/1000,.05);last=t;gameTime+=dt;for(con
    if(scene!=='outdoor'||Math.hypot(player.x-s.x,player.y-(s.y+55))>280){waitingForTramAt=null}
    else{const arriving=trams.find(t=>t.wait>0&&t.stop===idx);if(arriving)boardLocalTram(arriving)}
  }
- petBrain(dt);chatHeartbeat(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y-185-camera.y)*Math.min(1,dt*7)}else{camera.x+=(550-camera.x)*Math.min(1,dt*6);camera.y+=(440-camera.y)*Math.min(1,dt*6)};
- g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
+ petBrain(dt);if(scene==='outdoor'){if(tramPassenger&&boardedTram){player.x=boardedTram.x;player.y=boardedTram.y;}else move(dt);camera.x+=(player.x-camera.x)*Math.min(1,dt*7);camera.y+=(player.y+(vw<=680?35:-185)-camera.y)*Math.min(1,dt*7)}else{camera.x+=((mySeat?player.x:550)-camera.x)*Math.min(1,dt*6);camera.y+=((mySeat?player.y:440)-camera.y)*Math.min(1,dt*6)};
+ chatHeartbeat(dt);smoothResidents(dt);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,vw,vh);g.fillStyle='#a4c5a1';g.fillRect(0,0,vw,vh);g.save();g.translate(vw/2-camera.x*zoom,vh/2-camera.y*zoom);g.scale(zoom,zoom);if(scene==='outdoor')sceneOut();else room();g.restore();paintDOMChatBubbles();updateAction();requestAnimationFrame(frame)}
 function modal(title,desc,build){$('mtitle').textContent=title;$('mdesc').textContent=desc;$('mbody').replaceChildren();build?.($('mbody'));$('modal').classList.add('open')}function close(){ $('modal').classList.remove('open') }$('close').onclick=close;$('modal').onclick=e=>{if(e.target===$('modal'))close()};
 $('action').onclick=()=>near?.fn();$('exit').onclick=exitCafe;$('edit').onclick=()=>{if(!ownerPreview)return toast('家具を編集できるのはオーナーのみです。');edit=!edit;$('edit').textContent=edit?'編集終了':'家具を動かす';toast(edit?'家具をドラッグして配置しよう':'配置を保存しました。')};
 $('owner').onclick=()=>{ownerPreview=!ownerPreview;try{localStorage.setItem('village_playable02_owner_preview',ownerPreview?'yes':'no')}catch{};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';if(scene==='interior'){$('edit').style.display=ownerPreview?'':'none';edit=false}toast(ownerPreview?'オーナー権限の画面デモを有効にしました。':'見学者モードに戻しました。')};$('owner').textContent=ownerPreview?'🔓 オーナーデモ中':'🔒 店舗オーナー';
@@ -672,7 +906,14 @@ function showBoard(tab='all'){boardTab=tab;const n=allPosts().filter(p=>!boardRe
   if(posts.length===0){root.append(node('p','board-stat','該当するお知らせはありません。'));return}
   for(const p of posts){const isConfirmed=!!boardRead[p.id];const card=node('article','post-card '+(isConfirmed?'post-confirmed':'post-unread'));
    const area=areaById(p.area);const kick=node('div','post-kicker');kick.append(node('span','post-chip',p.category),node('span','',area.label),node('span','',p.scope||'オンライン'),node('span','post-state '+(isConfirmed?'checked':'unchecked'),isConfirmed?'✓ 確認済み':'● 未確認'));card.append(kick);
-   card.append(node('h3','',p.title));card.append(node('p','',p.body));card.append(node('div','board-help','投稿者：'+(p.author||'住民')+(p.created_at?' ・ '+new Date(p.created_at).toLocaleDateString('ja-JP'):'')));
+   card.append(node('h3','',p.title));card.append(node('p','',p.body));
+   if(typeof p.image==='string'&&p.image.startsWith('data:image/jpeg;base64,')&&p.image.length<260000){
+    const photo=node('img','post-picture');photo.src=p.image;photo.alt='添付画像：'+p.title;photo.loading='lazy';
+    photo.onclick=()=>{const win=window.open('','_blank');if(!win){toast('画像を開けませんでした。');return}
+     win.document.title='掲示板の添付画像';win.document.body.style.cssText='background:#172b2a;margin:0;display:grid;min-height:100vh;place-items:center';
+     const large=win.document.createElement('img');large.src=p.image;large.alt=photo.alt;large.style.cssText='max-width:100vw;max-height:100vh;object-fit:contain';win.document.body.append(large);
+    };card.append(photo)
+   }card.append(node('div','board-help','投稿者：'+(p.author||'住民')+(p.created_at?' ・ '+new Date(p.created_at).toLocaleDateString('ja-JP'):'')));
    const buttons=node('div','post-actions');
    if(isConfirmed){buttons.append(node('span','confirm-done','✓ 確認しました'))}
    else {const confirmBtn=actionButton('🔔 内容を確認する',()=>{boardRead[p.id]=true;saveBoard();updateUnread();showBoard(boardTab);toast('✓ お知らせを確認しました。');});confirmBtn.classList.add('confirm-action');buttons.append(confirmBtn)}
@@ -692,17 +933,289 @@ function showCompose(root){const form=node('form','');const f=(label,ctrl)=>{con
  const category=selection('種類',['情報交換','イベント','教えて・教えます','募集','地域情報','作品紹介'].map(v=>[v,v]));
  const area=selection('関連エリア',boardAreas.map(a=>[a.id,a.label]));
  const scope=selection('開催・参加の形式',[['オンライン','オンライン完結'],['現地','現地開催'],['両方','オンライン・現地の両方']]);
+ let postImage=null;const pictureLabel=node('label','board-field','📷 画像を添付（任意・1枚）');
+ const pictureInput=node('input','');pictureInput.type='file';pictureInput.accept='image/*';pictureInput.style.cssText='width:100%;font-size:14px';
+ pictureLabel.append(pictureInput);const pictureStatus=node('div','board-help','写真は自動縮小してJPEGに変換します。');pictureLabel.append(pictureStatus);
+ const picturePreview=node('img','board-upload-preview');picturePreview.hidden=true;pictureLabel.append(picturePreview);
+ const clearPicture=actionButton('画像を外す',()=>{postImage=null;pictureInput.value='';picturePreview.hidden=true;pictureStatus.textContent='画像なし';});clearPicture.hidden=true;pictureLabel.append(clearPicture);
+ pictureInput.onchange=async()=>{const file=pictureInput.files?.[0];if(!file)return;postImage=null;pictureStatus.textContent='画像を準備中…';
+  try{postImage=await jpegFromFile(file,720,175000);picturePreview.src=postImage;picturePreview.hidden=false;clearPicture.hidden=false;pictureStatus.textContent='✅ 添付準備OK';}
+  catch(e){pictureInput.value='';picturePreview.hidden=true;clearPicture.hidden=true;pictureStatus.textContent='⚠️ '+e.message;}
+ };form.append(pictureLabel);
  form.append(node('p','board-help','この掲示板の投稿は開発チームのアクセスキーを持つ人にだけ共有されます。チーム内の誰でも削除できます。サーバー再起動で投稿が消える場合があります。'));
  const submit=node('button','board-submit','📣 共有掲示板に投稿する');submit.type='submit';submit.disabled=!boardOnline;
  if(!boardOnline)form.append(node('div','board-stat','共有サーバーに接続できるまで投稿できません。'));
  form.append(submit);
  form.onsubmit=async e=>{e.preventDefault();if(!boardOnline)return;const t=title.value.trim(),b=body.value.trim(),n=author.value.trim();if(!t||!b||!n)return;
-   submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken})});
+   if(pictureInput.files?.length&&!postImage){toast('画像の準備が終わっていません。');return}submit.disabled=true;submit.textContent='送信中…';try{const res=await fetch(BOARD_API,{method:'POST',headers:teamHeaders({'Content-Type':'application/json'}),body:JSON.stringify({title:t,body:b,author:n,category:category.value,area:area.value,scope:scope.value,token:boardToken,image:postImage})});
      if(!res.ok)throw Error(await res.text());const j=await res.json();boardOwned.push(j.post.id);boardRead[j.post.id]=true;boardAuthor=n;try{localStorage.setItem(BOARD_AUTHOR_KEY,n)}catch{}saveBoard();await refreshBoard();showBoard('all');toast('📣 投稿がほかの端末にも公開されました。');
    }catch(err){submit.disabled=false;submit.textContent='📣 共有掲示板に投稿する';toast('投稿できませんでした。接続状態を確認してください。');}
  };root.append(form)
 }
 $('board').onclick=async()=>{if(await ensureTeamKey())await refreshBoard();showBoard('all')};updateUnread();if(teamKey)refreshBoard();setInterval(()=>{if(teamKey)refreshBoard(false)},15000);
+
+
+// Fishing V1: local mini-game, server-authoritative species and size, device-local collection.
+const FISH_BOOK_KEY='online_village_fishbook_v1';
+let fishBook={};try{fishBook=JSON.parse(localStorage.getItem(FISH_BOOK_KEY)||'{}')||{}}catch{}
+let fishing=null,fishRAF=0,fishPending=false,fishRequestSeq=0,fishGear={rod:'basic',bait:'basic'};
+function fishSave(){try{localStorage.setItem(FISH_BOOK_KEY,JSON.stringify(fishBook))}catch{toast('図鑑を保存できませんでした')}}
+function fishItem(id){return FISH_SPECIES.find(f=>f.id===id)||FISH_TRASH.find(f=>f.id===id)}
+function fishBookOpen(){
+ const caught=FISH_SPECIES.filter(f=>fishBook[f.id]).length;
+ modal('🎣 釣り図鑑',`発見 ${caught}/20種。未発見はシルエットです。☆5は現在入手できません。`,root=>{
+  const note=document.createElement('p');note.textContent='装備：ふつうの竿／ふつうの餌（上位装備の配布方法は未定）。記録はこの端末に保存されます。';root.append(note);
+  const g=document.createElement('div');g.className='fish-collection';
+  FISH_SPECIES.forEach(f=>{const rec=fishBook[f.id],c=document.createElement('div');c.className='fish-tile'+(rec?' known':'');
+   const icon=document.createElement('span');icon.className='fish-icon'+(rec?'':' silhouette');icon.textContent=f.icon;c.append(icon);
+   const d=document.createElement('div');const name=document.createElement('b');name.textContent=rec?f.name:'？？？？';d.append(name);
+   const meta=document.createElement('small');meta.textContent='★'.repeat(f.star)+'☆'.repeat(5-f.star)+(rec?` ／ 最大 ${rec.best}cm ／ ${rec.count}匹`:f.star===5?' ／ 未解放':' ／ 未発見');d.append(meta);c.append(d);g.append(c);
+  });root.append(g);
+  const heading=document.createElement('h3');heading.textContent='🗑️ ゴミの収集';root.append(heading);
+  const t=document.createElement('div');t.className='fish-collection';FISH_TRASH.forEach(f=>{const rec=fishBook[f.id],p=document.createElement('div');p.className='fish-tile';p.textContent=rec?`${f.icon} ${f.name} ×${rec.count}`:'❔ 未発見';t.append(p)});root.append(t);
+ });
+}
+ // Animated fishing scene: animated bobber, line, fish resistance, ripples and splashes.
+ const fishScene=$('fish-scene'), fishCtx=fishScene.getContext('2d');
+ function paintFishScene(s,now){
+  const c=fishCtx,W=640,H=260,t=now*.001;
+  const hold=s.phase==='hold', ready=s.phase==='bite'&&s.ready;
+  const isLost=s.phase==='lost', isPending=s.phase==='pending';
+  const tension=s.tension||43,progress=s.progress||0;
+  c.clearRect(0,0,W,H);
+  const sky=c.createLinearGradient(0,0,0,75);sky.addColorStop(0,'#a9e4f0');sky.addColorStop(1,'#d7f6ec');c.fillStyle=sky;c.fillRect(0,0,W,73);
+  const sea=c.createLinearGradient(0,70,0,H);sea.addColorStop(0,'#59c6dd');sea.addColorStop(.55,'#2389bd');sea.addColorStop(1,'#12568d');c.fillStyle=sea;c.fillRect(0,67,W,H-67);
+  c.fillStyle='#fff9df';c.fillRect(0,60,W,8);
+  for(let i=0;i<13;i++){
+   const x=(i*97+t*(12+i%3*3))%(W+90)-40,y=80+(i*41)%155;
+   c.globalAlpha=.17+(i%4)*.075;c.strokeStyle='#e3fcff';c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+16,y-3,x+31,y);c.stroke();
+  }c.globalAlpha=1;
+  // Reel rod comes in from upper right and bends more under high tension.
+  const rodTipX=445+(hold?Math.sin(t*9)*5:0),rodTipY=12+(hold?tension*.11:0);
+  c.lineCap='round';c.lineWidth=6;c.strokeStyle='#b58c60';c.beginPath();c.moveTo(W+13,-30);c.quadraticCurveTo(530,-13,rodTipX,rodTipY);c.stroke();
+  c.lineWidth=2;c.strokeStyle='#fbebbc';c.beginPath();c.moveTo(W+13,-30);c.quadraticCurveTo(530,-17,rodTipX,rodTipY);c.stroke();
+  let fx=365,fy=191;
+  if(hold){fx=365-progress*1.15+Math.sin(t*11)*24;fy=181+Math.sin(t*7)*14-(progress*.18)}
+  else if(isPending){fx=245;fy=100}
+  else if(isLost){fx=440;fy=235}
+  else {fx=315+Math.sin(t*.9)*32;fy=187+Math.sin(t*2)*7}
+  // Before hook: a visible orange bobber floating on the water.
+  const bx=308+Math.sin(t*2.2)*4,by=ready?103+Math.sin(t*16)*7:67+Math.sin(t*2.2)*3;
+  const endX=hold||isLost||isPending?fx+24:bx,endY=hold||isLost||isPending?fy-4:by;
+  c.beginPath();c.lineWidth=2;c.strokeStyle=tension>86&&hold?'#ff7072':'#f8f2dd';c.moveTo(rodTipX,rodTipY);c.quadraticCurveTo(370,83,endX,endY);c.stroke();
+  if(!hold&&!isLost&&!isPending){
+   c.save();c.translate(bx,by);c.fillStyle='#25373e';c.beginPath();c.ellipse(0,5,9,17,0,0,Math.PI*2);c.fill();
+   c.fillStyle='#ed7b32';c.fillRect(-8,-9,16,10);c.fillStyle='#ffeb9c';c.fillRect(-7,0,14,5);c.restore();
+  }
+  // The fish silhouette reflects tension and reel progress, with tail motion and bubbles.
+  c.save();c.translate(fx,fy);c.rotate((hold?Math.sin(t*8)*.16:Math.sin(t*2)*.07)-(isPending?.45:0));
+  const dir=hold&&Math.sin(t*5)<0?-1:1;c.scale(dir,1);
+  c.fillStyle=hold?'#214c83':'#235d83';c.beginPath();c.ellipse(0,0,50,23,0,0,Math.PI*2);c.fill();
+  const tail=27+Math.sin(t*(hold?13:5))*10;
+  c.beginPath();c.moveTo(-40,0);c.lineTo(-79,-tail);c.lineTo(-74,tail);c.closePath();c.fill();
+  c.fillStyle='#2d79a2';c.beginPath();c.moveTo(-12,-15);c.lineTo(-35,-34);c.lineTo(20,-19);c.closePath();c.fill();
+  c.fillStyle='#f5ffff';c.beginPath();c.arc(35,-5,4,0,Math.PI*2);c.fill();c.fillStyle='#213d4c';c.beginPath();c.arc(36,-5,2,0,Math.PI*2);c.fill();c.restore();
+  for(let i=0;i<4;i++){const u=(t*(hold?47:19)+i*67)%125;c.globalAlpha=1-u/155;c.strokeStyle='#c1f5ff';c.lineWidth=2;c.beginPath();c.arc(fx-75+i*20,fy-u,2+i%3,0,Math.PI*2);c.stroke()}c.globalAlpha=1;
+  // Splashes communicate the bite clearly, without replacing the actual input button.
+  if(ready||isPending){const splash=isPending?1:.65;for(let i=0;i<7;i++){
+   const a=Math.PI*1.09+i*Math.PI*.115,rr=25+Math.sin(t*18+i)*10;
+   c.strokeStyle=i%2?'#fff8db':'#e4fcff';c.lineWidth=3;c.beginPath();c.moveTo(bx+Math.cos(a)*rr*splash,91+Math.sin(a)*rr*splash);c.lineTo(bx+Math.cos(a)*(rr+13)*splash,91+Math.sin(a)*(rr+13)*splash);c.stroke();
+  }}
+  if(ready){c.fillStyle='#fff6e3';c.strokeStyle='#294d67';c.lineWidth=3;c.font='900 52px system-ui';c.textAlign='center';c.strokeText('HIT!',W/2,49);c.fillText('HIT!',W/2,49)}
+  else if(isPending){c.fillStyle='#fffbe4';c.font='800 27px system-ui';c.textAlign='center';c.fillText('釣り上げ成功！',W/2,47)}
+  else if(isLost){c.fillStyle='#fffbe4';c.font='800 27px system-ui';c.textAlign='center';c.fillText('逃げられた…',W/2,47)}
+  else if(hold){c.textAlign='left';c.font='700 18px system-ui';c.fillStyle='#fffef0';c.fillText(tension>82?'⚠ 糸が切れそう！':'魚が暴れている！',16,106)}
+ }
+function fishStart(){if(scene!=='outdoor'||tramPassenger||!(player.x>7090&&player.x<7640&&Math.abs(player.y-pier.y)<135)){toast('大桟橋の釣り場に移動してください');return}
+ if(fishing)return;fishPending=false;fishRequestSeq++;
+ fishing={phase:'bite',tension:43,hold:false,progress:0,biteAt:performance.now()+850+Math.random()*900,last:performance.now()};
+ const p=$('fishpanel');p.hidden=false;document.body.classList.add('fishing-active');$('fish-exit').focus({preventScroll:true});
+ $('fish-press').textContent='ウキが沈んだらタップ！';$('fish-press').disabled=false;
+ fishTick(performance.now());
+}
+function fishStop(){fishing=null;fishPending=false;fishRequestSeq++;cancelAnimationFrame(fishRAF);fishRAF=0;$('fishpanel').hidden=true;document.body.classList.remove('fishing-active');}
+function fishTick(now){if(!fishing)return;const s=fishing,dt=Math.min(.05,Math.max(0,(now-s.last)/1000));s.last=now;
+ if(s.phase==='bite'){
+  const ready=now>=s.biteAt;s.ready=ready;$('fish-instruction').textContent=ready?'🎯 HIT！ いまだ！':'🌊 ウキを見てアタリを待とう';$('fish-press').textContent=ready?'🎣 アワセる！':'ウキが沈んだらタップ！';
+  if(ready&&now-s.biteAt>2400){$('fish-instruction').textContent='逃げられた！';setTimeout(fishStop,800);s.phase='lost'}
+ }/* 連打操作は廃止 */else if(s.phase==='hold'){
+  // Hold raises tension and advances reel; releasing lets the line cool down.
+  const surge=Math.sin(now/370)*7+Math.sin(now/127)*3;
+  s.tension=Math.max(0,Math.min(100,s.tension+(s.hold?23:-30)*dt+surge*dt));
+  if(s.hold&&s.tension>=20&&s.tension<=82)s.progress=Math.min(100,s.progress+42*dt);
+  if(s.hold&&s.tension>94){s.phase='lost';$('fish-instruction').textContent='💥 糸が切れた！';setTimeout(fishStop,1100)}
+  else if(s.progress>=100){s.phase='pending';fishPending=true;$('fish-instruction').textContent='🎉 釣り上げ成功！結果を受信中…';$('fish-press').disabled=true;
+    if(chatState==='online'){
+      // Give catch a direct response independent of WebSocket presence/room coordinates.
+      // Each request is tied to one fishing attempt to avoid stale responses after cancel.
+      const requestSeq=fishRequestSeq;
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),9000);
+      fetch('/api/village/fish/catch',{
+        method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({x:player.x/world.w,y:player.y/world.h,gear:fishGear}),
+        signal:controller.signal
+      }).then(async response=>{
+        let result;
+        try{result=await response.json()}catch{throw Error('釣果データの読み込みに失敗しました。')}
+        if(!response.ok)throw Error(result.error||'釣果を受け取れませんでした。');
+        if(fishPending&&fishRequestSeq===requestSeq)fishReceive(result);
+      }).catch(error=>{
+        if(fishPending&&fishRequestSeq===requestSeq){
+          fishStop();toast('釣果を受信できません：'+(error.name==='AbortError'?'通信がタイムアウトしました':error.message));
+        }
+      }).finally(()=>clearTimeout(timer));
+    }
+   else{setTimeout(()=>fishReceive(fishOfflineResult()),400)}
+  }else $('fish-instruction').textContent='緑を保つ！ 押すと張り、離すと緩む';
+  $('fish-press').textContent=s.hold?'長押し中：離すと緩む':'長押しして引く';
+ }
+ $('fish-fill').style.width=s.progress+'%';$('fish-marker').style.left=s.tension+'%';$('fish-tension').textContent=Math.round(s.tension)+'%';
+ paintFishScene(s,now);
+ if(fishing===s)fishRAF=requestAnimationFrame(fishTick);
+}
+function fishTap(){const s=fishing;if(!s)return;
+  if(s.phase==='bite'){if(s.ready){s.phase='hold';s.progress=0;s.tension=43;$('fish-press').textContent='長押しで引く';$('fish-instruction').textContent='🎯 HIT！ 長押しで引き寄せよう！'}else{toast('もう少し待って、ウキが沈んだら！')}}
+}
+const fp=$('fish-press');
+fp.addEventListener('pointerdown',e=>{if(!fishing)return;e.preventDefault();fp.setPointerCapture(e.pointerId);if(fishing.phase==='hold')fishing.hold=true;else fishTap()});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])fp.addEventListener(ev,()=>{if(fishing)fishing.hold=false});
+fp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(fishing?.phase==='hold')fishing.hold=true;else fishTap()}});
+fp.addEventListener('keyup',e=>{if((e.key===' '||e.key==='Enter')&&fishing){e.preventDefault();fishing.hold=false}});
+$('fish-exit').onclick=fishStop;
+function fishOfflineResult(){const f=FISH_SPECIES[Math.floor(Math.random()*15)];const size=+(f.min+Math.random()*(f.max-f.min)).toFixed(1);return {id:f.id,kind:'fish',size,name:f.name,star:f.star,offline:true}}
+function fishReceive(data){if(!fishPending||!data||!data.id)return;fishPending=false;fishStop();
+ const f=fishItem(data.id);if(!f)return;
+ const rec=fishBook[f.id]||{best:0,count:0};rec.count++;if(data.size)rec.best=Math.max(rec.best,Number(data.size));fishBook[f.id]=rec;fishSave();
+ const isTrash=data.kind==='trash';const ratio=isTrash?0:Number(data.size)/f.max;
+ let title=isTrash?'🗑️ ゴミが釣れた！':ratio>=.94?'🏆 超大物！！':ratio>=.80?'✨ 大物！！':'🎉 やった！釣れた！';
+ const c=$('fishcelebrate');$('fish-result-title').textContent=title;
+ $('fish-result-icon').textContent=f.icon;
+ $('fish-result-species').textContent=f.name;
+ $('fish-result-size').textContent=isTrash?'海をきれいにしよう！':`${Number(data.size).toFixed(1)} cm`;
+ $('fish-result-grade').textContent=isTrash?'ゴミも図鑑に記録！':'★'.repeat(f.star)+'☆'.repeat(5-f.star)+(rec.count===1?'  NEW！':'');
+ c.hidden=false;clearTimeout(fishCelebrateTimer);fishCelebrateTimer=setTimeout(fishCelebrationClose,6500);
+}
+let fishCelebrateTimer=0;
+function fishCelebrationClose(){clearTimeout(fishCelebrateTimer);$('fishcelebrate').hidden=true}
+$('fishcelebrate').addEventListener('click',fishCelebrationClose);
+$('fishcelebrate').addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' '){fishCelebrationClose();e.preventDefault()}});
+$('fishbook').onclick=fishBookOpen;
+
+
+/* Phase 1: editable resident profile on this device.
+   Shared identity and persistent server storage are separate future milestones. */
+const PROFILE_STORE='online_village_v2_profile_local_1';
+function profileRead(){
+  try {const p=JSON.parse(localStorage.getItem(PROFILE_STORE)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{}}catch{return {}}
+}
+function profileOpen(){
+  const profile=residentSession||profileRead();
+  modal('👤 マイプロフィール',residentSession?'ログイン中の住民プロフィールです。自己紹介と趣味はサーバーに保存します。':'ゲストのプロフィールです。ログインすると別端末でも引き継げます。',root=>{
+    const pic=document.createElement('div');pic.className='profile-card';
+    if(myAvatarData){const img=document.createElement('img');img.className='profile-pic';img.alt='設定中のアイコン';img.src=myAvatarData;pic.append(img)}
+    else{const avatarPlaceholder=document.createElement('div');avatarPlaceholder.className='profile-placeholder';avatarPlaceholder.textContent='😊';pic.append(avatarPlaceholder)}
+    const ident=document.createElement('div');const displayName=document.createElement('strong');displayName.textContent=chatNameEl.value.trim()||'参加者';ident.append(displayName);
+    const info=document.createElement('small');info.textContent=residentSession?'登録住民・サーバー保存':'ゲスト・端末内プロフィール';ident.append(info);pic.append(ident);root.append(pic);
+    const form=document.createElement('form');
+    function field(title,tag,max,value,placeholder){const label=document.createElement('label');label.className='profile-field';label.textContent=title;
+      const input=document.createElement(tag);input.maxLength=max;input.value=value||'';input.placeholder=placeholder;label.append(input);form.append(label);return input}
+    const name=field('表示名（16文字まで）','input',16,chatNameEl.value,'例：よしお');name.required=true;if(residentSession){name.value=residentSession.nickname;name.readOnly=true;name.title='登録住民のニックネーム変更は今後対応します';}
+    const bio=field('自己紹介（160文字まで）','textarea',160,profile.bio,'例：海が好きです。釣り仲間募集中！');
+    const interests=field('好きなこと・趣味（読点区切りで最大8個）','input',100,(profile.interests||[]).join('、'),'例：釣り、旅行、ゲーム、読書');
+    const actions=document.createElement('div');actions.className='profile-actions';
+    const iconButton=document.createElement('button');iconButton.type='button';iconButton.textContent='🖼️ アイコンを変更';iconButton.onclick=()=>$('avatarfile').click();actions.append(iconButton);
+    const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='プロフィールを保存';actions.append(save);form.append(actions);
+    form.addEventListener('submit',async event=>{event.preventDefault();const n=name.value.trim().slice(0,16);if(!n){name.focus();return}
+      const tags=[...new Set(interests.value.split(/[、,，\n]/).map(x=>x.trim()).filter(Boolean))].slice(0,8);
+      const data={bio:bio.value.trim().slice(0,160),interests:tags,updatedAt:new Date().toISOString()};
+      save.disabled=true;
+      try{
+        if(residentSession){const response=await residentPost('/api/residents/profile',data);residentApply(response.resident)}
+        else{localStorage.setItem(PROFILE_STORE,JSON.stringify(data));chatNameEl.value=n;localStorage.setItem('online_village_chat_name',n);sendRealtime({type:'name',name:n})}
+        close();toast('👤 プロフィールを保存しました');
+      }catch(error){toast('保存できません：'+error.message)}finally{save.disabled=false}
+    });root.append(form);
+    const note=document.createElement('p');note.className='profile-note';note.textContent=residentSession?'※自己紹介・趣味は住民IDに保存します。画像・釣り図鑑・家具のアカウント同期は今後対応。保存先の永続化はサーバーの設定が必要です。':'※ゲストの内容はこの端末だけに保存。🔑住民登録すると別端末でプロフィールを引き継げます。';root.append(note);
+  });
+}
+$('profile-open').onclick=profileOpen;
+
+// Development-account first step: pseudonymous nickname and password; guests remain welcome.
+let residentSession=null;
+async function residentPost(path,data){
+  const response=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  let result;try{result=await response.json()}catch{throw Error('サーバーからの応答を読み取れませんでした')}
+  if(!response.ok)throw Error(result.error||'通信に失敗しました');
+  return result;
+}
+function residentApply(resident){
+  const previous=residentSession?.resident_id||null;
+  residentSession=resident||null;
+  if(previous!== (residentSession?.resident_id||null) && chatSocket?.readyState===WebSocket.OPEN)chatSocket.close();
+  const btn=$('resident-auth');
+  btn.textContent=resident?'🔑 '+resident.nickname+'（ログイン中）':'🔑 住民登録／ログイン';
+  chatNameEl.readOnly=!!resident;
+  if(resident){chatNameEl.value=resident.nickname;try{localStorage.setItem('online_village_chat_name',resident.nickname)}catch{}
+    sendRealtime({type:'name',name:resident.nickname});
+    try{localStorage.setItem(PROFILE_STORE,JSON.stringify({bio:resident.bio,interests:resident.interests}))}catch{}
+  }
+}
+async function residentRefresh(){try{const response=await fetch('/api/residents/me',{credentials:'same-origin',cache:'no-store'});if(!response.ok)return;
+  const result=await response.json();residentApply(result.resident);
+}catch{/* Guest mode is always usable. */}}
+function residentAuthOpen(){
+  modal('🔑 住民登録・ログイン','メールアドレス・電話番号は不要。ニックネーム＋自分で決めたパスワードで利用できます。',root=>{
+    if(residentSession){
+      const p=document.createElement('p');p.textContent='現在の住民：'+residentSession.nickname;root.append(p);
+      const view=document.createElement('button');view.textContent='👤 マイプロフィール';view.onclick=()=>{close();profileOpen()};root.append(view);
+      const logout=document.createElement('button');logout.textContent='ログアウト';logout.style.marginLeft='8px';logout.onclick=async()=>{
+        try{await residentPost('/api/residents/logout',{});residentApply(null);close();toast('ログアウトしました。ゲストとして遊べます。')}
+        catch(e){toast(e.message)}
+      };root.append(logout);return;
+    }
+    const form=document.createElement('form');form.className='resident-auth-form';
+    const nickname=document.createElement('input');nickname.required=true;nickname.minLength=2;nickname.maxLength=16;nickname.placeholder='ニックネーム（2〜16文字）';nickname.autocomplete='username';nickname.value=chatNameEl.value||'';
+    const password=document.createElement('input');password.required=true;password.type='password';password.minLength=8;password.maxLength=128;password.placeholder='パスワード（8文字以上）';password.autocomplete='current-password';
+    const label=document.createElement('label');label.textContent='ニックネーム';label.append(nickname);
+    const label2=document.createElement('label');label2.textContent='パスワード';label2.append(password);
+    const login=document.createElement('button');login.type='submit';login.textContent='ログイン';
+    const register=document.createElement('button');register.type='button';register.textContent='新しく住民登録';
+    const note=document.createElement('p');note.className='profile-note';note.textContent='※同じニックネームを使えるのは1人だけです。パスワードを忘れた場合の復旧は今後対応。大切なパスワードを使い回さないでください。';
+    form.append(label,label2,login,register,note);root.append(form);
+    async function submit(isRegister){
+      const nick=nickname.value.trim(),pwd=password.value;
+      if(nick.length<2||nick.length>16){toast('名前は2〜16文字で入力してください');return}
+      if(pwd.length<8){toast('パスワードは8文字以上で入力してください');return}
+      login.disabled=register.disabled=true;
+      try{const data=await residentPost(isRegister?'/api/residents/register':'/api/residents/login',{nickname:nick,password:pwd});residentApply(data.resident);close();toast('🏡 おかえりなさい、'+data.resident.nickname+'！')}
+      catch(error){toast('登録・ログインできません：'+error.message)}finally{login.disabled=register.disabled=false}
+    }
+    form.onsubmit=e=>{e.preventDefault();submit(false)};
+    register.onclick=()=>submit(true);
+  });
+}
+$('resident-auth').onclick=residentAuthOpen;
+// First-visit welcome: returning residents use their existing secure session cookie.
+// Guest choice is remembered locally and never requires an account to explore.
+const VILLAGE_WELCOME_KEY='online_village_welcome_choice_v1';
+function villageWelcomeSeen(){try{return localStorage.getItem(VILLAGE_WELCOME_KEY)==='guest'}catch{return false}}
+function villageRememberGuest(){try{localStorage.setItem(VILLAGE_WELCOME_KEY,'guest')}catch{}}
+function villageWelcome(){
+  modal('🌿 オンラインビレッジへようこそ！','おかえりなさい！ 住民登録しますか？ それとも、まずは街を散歩してみますか？',root=>{
+    const wrap=document.createElement('div');wrap.className='village-welcome-options';
+    const intro=document.createElement('p');intro.className='village-welcome-intro';intro.textContent='登録しなくても自由に遊べます。気に入ったら、いつでも住民登録できます。';wrap.append(intro);
+    function add(label,cls,fn){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;wrap.append(b)}
+    add('🌱 新しく住民登録','village-welcome-primary',()=>{close();residentAuthOpen()});
+    add('🔑 登録済みの方はこちら（ログイン）','village-welcome-secondary',()=>{close();residentAuthOpen()});
+    add('🚶 登録せずに散歩する','village-welcome-guest',()=>{villageRememberGuest();close()});
+    const note=document.createElement('small');note.textContent='メールアドレスや電話番号は不要です。ゲストのプロフィールは端末内だけに保存されます。';wrap.append(note);
+    root.append(wrap);
+  });
+}
+residentRefresh().finally(()=>{if(!residentSession&&!villageWelcomeSeen())villageWelcome()});
+
 
 $('help').onclick=()=>modal('遊び方','新しい7エリア、時計塔、観覧車、大桟橋を独立オブジェクトで描いたPLAYABLE 11試遊版です。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・海・池を迂回して歩く。大桟橋の板張りは先端まで通行できます。WASD・矢印キーでも移動可能。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
 let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
@@ -715,4 +1228,129 @@ const padEl=$('pad'),knob=$('pad-knob');function setPad(e){let r=padEl.getBoundi
 padEl.addEventListener('pointerdown',e=>{pad.active=true;padEl.setPointerCapture(e.pointerId);setPad(e)});padEl.addEventListener('pointermove',e=>{if(pad.active)setPad(e)});for(const evt of ['pointerup','pointercancel'])padEl.addEventListener(evt,()=>{pad.active=false;pad.x=pad.y=0;knob.style.transform='' });
 for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);toast('ようこそ！新しい街を歩いてみましょう。MAPから大桟橋へも移動できます。')
 })();
-</script></body></html>
+</script>
+<script>
+/* Mobile UI controller (no changes to shared chat, map, board or websocket logic). */
+(()=>{
+  const small=()=>matchMedia('(max-width:680px)').matches;
+  const el=id=>document.getElementById(id);
+  const closeMenu=()=>{document.body.classList.remove('mobile-menu-open');el('toolbar').classList.remove('mobile-menu-open');el('mobile-menu').setAttribute('aria-expanded','false')};
+  const closeChat=()=>{document.body.classList.remove('mobile-chat-open');el('chatmessage').blur();document.documentElement.style.setProperty('--keyboard-bottom','0px')};
+  function openChat(){if(!small())return;closeMenu();document.body.classList.add('mobile-chat-open');el('chatmessage').focus({preventScroll:true});syncKeyboard()}
+  function syncKeyboard(){
+    if(!small())return;
+    const vv=window.visualViewport;
+    const h=vv?Math.max(0,window.innerHeight-(vv.height+vv.offsetTop)):0;
+    document.documentElement.style.setProperty('--keyboard-bottom',Math.round(h)+'px');
+  }
+  el('mobile-chat-toggle').addEventListener('click',openChat);
+  el('mobile-chat-close').addEventListener('click',closeChat);
+  el('mobile-map').addEventListener('click',()=>el('map').click());
+  el('mobile-board').addEventListener('click',()=>el('board').click());
+  el('mobile-tram').addEventListener('click',()=>el('tram').click());
+  el('mobile-menu').addEventListener('click',()=>{
+    if(!small())return;
+    const open=!document.body.classList.contains('mobile-menu-open');
+    closeChat();document.body.classList.toggle('mobile-menu-open',open);
+    el('toolbar').classList.toggle('mobile-menu-open',open);
+    el('mobile-menu').setAttribute('aria-expanded',String(open));
+  });
+  el('mobile-shade').addEventListener('click',closeMenu);
+  el('toolbar').addEventListener('click',e=>{if(e.target.closest('button'))closeMenu()});
+  // Send handler emits the existing event; close the composer after it has sent.
+  window.addEventListener('village-chat15-send',()=>{if(small())closeChat()});
+  // Reuse the existing unread counter without changing board logic.
+  const original=el('unread'),mobile=el('mobile-unread');
+  const syncUnread=()=>{mobile.textContent=original.textContent;mobile.hidden=original.hidden||!Number(original.textContent)};
+  new MutationObserver(syncUnread).observe(original,{attributes:true,childList:true,characterData:true,subtree:true});syncUnread();
+  window.visualViewport?.addEventListener('resize',syncKeyboard);
+  window.visualViewport?.addEventListener('scroll',syncKeyboard);
+  addEventListener('resize',()=>{if(!small()){closeMenu();closeChat()}else syncKeyboard()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();closeChat()}});
+  // Disable selection menu only on canvas; keep board text and chat editable.
+  el('world').addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script>
+<style>
+/* Ver.2 mobile toast hotfix: previous styles set BOTH top and bottom with
+   !important, making #notice expand almost the full viewport height. */
+@media (max-width:680px) {
+  #notice, #notice.pet-celebrate {
+    position:fixed!important;
+    top:calc(env(safe-area-inset-top) + 66px)!important;
+    bottom:auto!important;
+    left:50%!important;
+    right:auto!important;
+    transform:translateX(-50%)!important;
+    width:max-content!important;
+    max-width:min(92vw,360px)!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:96px!important;
+    overflow:hidden!important;
+    padding:9px 14px!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+    font-size:13px!important;
+    line-height:1.35!important;
+    border-radius:16px!important;
+    z-index:25!important;
+    pointer-events:none!important;
+    overflow-wrap:anywhere!important;
+  }
+  #notice.pet-celebrate {font-size:14px!important;}
+  /* Remove legacy scale animation that briefly overflows the compact toast. */
+  #notice.pet-celebrate {animation:mobile-toast-in .22s ease-out!important;}
+  @keyframes mobile-toast-in {
+    from {opacity:0;translate:0 -7px;}
+    to {opacity:1;translate:0 0;}
+  }
+}
+
+/* Team V2: quieter conversation bubbles; white paper, lighter text, gentle stagger. */
+.chat-bubble, .chat-bubble.mine {
+  max-width:min(232px,72vw);
+  min-width:64px;
+  padding:7px 11px;
+  border-radius:13px;
+  border:1.5px solid #b6d1c4;
+  background:#fff;
+  color:#29463f;
+  font-size:14px;
+  font-weight:500;
+  line-height:1.4;
+  box-shadow:0 3px 12px #24483b30;
+}
+.chat-bubble.mine {border-color:#b6d1c4;background:#fff}
+.chat-bubble:after,.chat-bubble.mine:after {
+  background:#fff;
+  border-color:#b6d1c4;
+  width:10px;height:10px;bottom:-7px;left:calc(50% - 5px);
+}
+.chat-bubble.old {opacity:.94}
+@media(max-width:680px){
+  .chat-bubble,.chat-bubble.mine {font-size:13px;padding:7px 10px;max-width:min(216px,73vw)}
+}
+
+/* Profile MVP: lightweight local editor, separate from the server identity layer. */
+.profile-card{display:flex;align-items:center;gap:13px;padding:12px;background:#f0f7ed;border-radius:15px;margin:12px 0}
+.profile-pic{width:66px;height:66px;flex-shrink:0;object-fit:cover;border-radius:50%;border:3px solid white;background:#d8e6df}
+.profile-placeholder{width:66px;height:66px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#e1ecdd;font-size:29px}
+.profile-card strong{font-size:16px;color:#294f43}.profile-card small{display:block;font-size:11px;color:#638275;margin-top:3px}
+.profile-field{display:grid;gap:5px;font-size:12px;color:#385f4f;font-weight:700;margin:10px 0}
+.profile-field input,.profile-field textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #b8d2c3;background:#fff;color:#244b3d;font:inherit;font-size:14px;line-height:1.5;border-radius:10px;padding:10px;user-select:text;-webkit-user-select:text}
+.profile-field textarea{min-height:88px;resize:vertical}
+.profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.profile-actions button{flex:1;min-height:43px;border-radius:12px;background:#e2eee6;color:#315b4b;font-weight:700}.profile-actions button.primary{background:#286d5b;color:#fff}
+.profile-note{font-size:11px;line-height:1.6;color:#698473;margin-top:12px}
+.resident-auth-form{display:grid;gap:12px;margin:12px 0}.resident-auth-form label{display:grid;gap:5px;font-weight:700}.resident-auth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #b8d3c5;border-radius:10px;font:inherit}.resident-auth-form button{padding:12px;border:0;border-radius:11px;background:#e6f0de;color:#285344;font-weight:800;cursor:pointer}.resident-auth-form button[type=submit]{background:#4a9679;color:#fff}.resident-auth-form button:disabled{opacity:.55}
+
+/* First-time arrival welcome, shared desktop/mobile modal. */
+.village-welcome-options{display:grid;gap:10px;padding:4px 0 5px}
+.village-welcome-options .village-welcome-intro{margin:0 0 5px;line-height:1.7;color:#426a60}
+.village-welcome-options button{width:100%;min-height:51px;border-radius:13px;padding:12px 14px;font-size:15px;font-weight:800;cursor:pointer}
+.village-welcome-primary{background:#277663;color:white}
+.village-welcome-secondary{background:#e4eee5;color:#244d43}
+.village-welcome-guest{background:#fff9e8;border:1px solid #e6d6a6;color:#486258}
+.village-welcome-options small{font-size:11px;line-height:1.65;color:#718980}
+@media(max-width:680px){.village-welcome-options button{min-height:53px;font-size:14px}}
+</style></body></html>
