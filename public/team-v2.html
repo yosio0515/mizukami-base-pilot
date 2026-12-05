@@ -134,7 +134,7 @@ body.fishing-active #action,body.fishing-active #pad{display:none!important}
 <button type="button" id="mobile-menu" aria-expanded="false"><span class="mi">☰</span>その他</button>
 </div>
 <button id="mobile-chat-toggle" type="button" aria-label="チャットを開く">💬</button>
-<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
+<div id="toolbar"><button id="map">🗺️ MAP</button><button id="board">📣 掲示板 <span id="unread" class="unread" hidden>0</span></button><button id="tram">🚋 電車案内</button><button id="cafe">☕ カフェ</button><button id="owner">🔒 店舗オーナー</button><button id="profile-open" type="button">👤 プロフィール</button><button id="avatarchoose" type="button">🖼️ アイコン</button><button id="pets">🐾 どうぶつ</button><button id="fishbook">🎣 釣り図鑑</button><button id="help">❔ 遊び方</button></div><div id="status">開発チーム版 Ver.2 · 暫定公開</div><div id="pad"><div id="pad-knob"></div></div><div id="homebar"><b>☕ まちのカフェ</b><button id="cafeseats" type="button">🪑 席</button><button id="cafeorder" type="button">☕ 注文</button><button id="edit">家具を動かす</button><button id="exit">外に出る</button></div>
 <form id="chatbar" autocomplete="off"><button type="button" id="mobile-chat-close" aria-label="チャットを閉じる">×</button><span id="chatstate" aria-live="polite">💬 接続確認中</span><input id="chatname" maxlength="16" aria-label="ニックネーム" placeholder="名前" value="よしお"><input id="chatmessage" maxlength="80" aria-label="チャットメッセージ" placeholder="ここから話しかけよう…"><button id="sendchat" type="submit">送信 💬</button></form>
 <div id="chatbubbles" aria-live="polite"></div><input type="file" id="avatarfile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" aria-label="アイコン画像を選択">
 <style>
@@ -1103,6 +1103,42 @@ $('fishcelebrate').addEventListener('click',fishCelebrationClose);
 $('fishcelebrate').addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' '){fishCelebrationClose();e.preventDefault()}});
 $('fishbook').onclick=fishBookOpen;
 
+
+/* Phase 1: editable resident profile on this device.
+   Shared identity and persistent server storage are separate future milestones. */
+const PROFILE_STORE='online_village_v2_profile_local_1';
+function profileRead(){
+  try {const p=JSON.parse(localStorage.getItem(PROFILE_STORE)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{}}catch{return {}}
+}
+function profileOpen(){
+  const profile=profileRead();
+  modal('👤 マイプロフィール','住民としての自己紹介を設定します。公開範囲・ほかの住民との共有は今後の開発です。',root=>{
+    const pic=document.createElement('div');pic.className='profile-card';
+    if(myAvatarData){const img=document.createElement('img');img.className='profile-pic';img.alt='設定中のアイコン';img.src=myAvatarData;pic.append(img)}
+    else{const avatarPlaceholder=document.createElement('div');avatarPlaceholder.className='profile-placeholder';avatarPlaceholder.textContent='😊';pic.append(avatarPlaceholder)}
+    const ident=document.createElement('div');const displayName=document.createElement('strong');displayName.textContent=chatNameEl.value.trim()||'参加者';ident.append(displayName);
+    const info=document.createElement('small');info.textContent='開発チーム版・端末内プロフィール';ident.append(info);pic.append(ident);root.append(pic);
+    const form=document.createElement('form');
+    function field(title,tag,max,value,placeholder){const label=document.createElement('label');label.className='profile-field';label.textContent=title;
+      const input=document.createElement(tag);input.maxLength=max;input.value=value||'';input.placeholder=placeholder;label.append(input);form.append(label);return input}
+    const name=field('表示名（16文字まで）','input',16,chatNameEl.value,'例：よしお');name.required=true;
+    const bio=field('自己紹介（160文字まで）','textarea',160,profile.bio,'例：海が好きです。釣り仲間募集中！');
+    const interests=field('好きなこと・趣味（読点区切りで最大8個）','input',100,(profile.interests||[]).join('、'),'例：釣り、旅行、ゲーム、読書');
+    const actions=document.createElement('div');actions.className='profile-actions';
+    const iconButton=document.createElement('button');iconButton.type='button';iconButton.textContent='🖼️ アイコンを変更';iconButton.onclick=()=>$('avatarfile').click();actions.append(iconButton);
+    const save=document.createElement('button');save.type='submit';save.className='primary';save.textContent='プロフィールを保存';actions.append(save);form.append(actions);
+    form.addEventListener('submit',event=>{event.preventDefault();const n=name.value.trim().slice(0,16);if(!n){name.focus();return}
+      const tags=[...new Set(interests.value.split(/[、,，\n]/).map(x=>x.trim()).filter(Boolean))].slice(0,8);
+      const data={bio:bio.value.trim().slice(0,160),interests:tags,updatedAt:new Date().toISOString()};
+      try{localStorage.setItem(PROFILE_STORE,JSON.stringify(data))}catch{toast('プロフィールをこの端末に保存できませんでした');return}
+      chatNameEl.value=n;try{localStorage.setItem('online_village_chat_name',n)}catch{}
+      sendRealtime({type:'name',name:n});close();toast('👤 プロフィールを保存しました');
+    });root.append(form);
+    const note=document.createElement('p');note.className='profile-note';note.textContent='※現在は、この端末のブラウザに自己紹介と趣味を保存します。別端末への同期・他住民への公開・正式な住民IDは未実装です。';root.append(note);
+  });
+}
+$('profile-open').onclick=profileOpen;
+
 $('help').onclick=()=>modal('遊び方','新しい7エリア、時計塔、観覧車、大桟橋を独立オブジェクトで描いたPLAYABLE 11試遊版です。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・海・池を迂回して歩く。大桟橋の板張りは先端まで通行できます。WASD・矢印キーでも移動可能。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
 let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
 let v= Math.hypot(p.x-(cafe.door.x+OFFSET.x),p.y-(cafe.door.y+OFFSET.y));if(v<55&&Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<155){enterCafe();return}
@@ -1217,4 +1253,15 @@ for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);t
 @media(max-width:680px){
   .chat-bubble,.chat-bubble.mine {font-size:13px;padding:7px 10px;max-width:min(216px,73vw)}
 }
+
+/* Profile MVP: lightweight local editor, separate from the server identity layer. */
+.profile-card{display:flex;align-items:center;gap:13px;padding:12px;background:#f0f7ed;border-radius:15px;margin:12px 0}
+.profile-pic{width:66px;height:66px;flex-shrink:0;object-fit:cover;border-radius:50%;border:3px solid white;background:#d8e6df}
+.profile-placeholder{width:66px;height:66px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#e1ecdd;font-size:29px}
+.profile-card strong{font-size:16px;color:#294f43}.profile-card small{display:block;font-size:11px;color:#638275;margin-top:3px}
+.profile-field{display:grid;gap:5px;font-size:12px;color:#385f4f;font-weight:700;margin:10px 0}
+.profile-field input,.profile-field textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #b8d2c3;background:#fff;color:#244b3d;font:inherit;font-size:14px;line-height:1.5;border-radius:10px;padding:10px;user-select:text;-webkit-user-select:text}
+.profile-field textarea{min-height:88px;resize:vertical}
+.profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.profile-actions button{flex:1;min-height:43px;border-radius:12px;background:#e2eee6;color:#315b4b;font-weight:700}.profile-actions button.primary{background:#286d5b;color:#fff}
+.profile-note{font-size:11px;line-height:1.6;color:#698473;margin-top:12px}
 </style></body></html>
