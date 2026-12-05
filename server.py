@@ -13,6 +13,7 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 from board_api import register as register_boards
 from village_notice_api import register as register_village_notices
+from village_auth_api import register as register_resident_auth, db as resident_db, current_resident
 ROOT = Path(__file__).resolve().parent
 ROOMS = {}
 WORLD = {}  # Room-scoped, in-memory demo state. Resets on restart.
@@ -111,6 +112,11 @@ async def ws_handler(request):
         return web.Response(status=409, text='This room is full (10 participants)')
     ws = web.WebSocketResponse(heartbeat=30, max_msg_size=65536)
     await ws.prepare(request)
+    # Read the signed-in resident from the protected HttpOnly session cookie.
+    with resident_db() as resident_con:
+        authenticated = current_resident(resident_con, request)
+    authenticated_name = authenticated['nickname'] if authenticated else None
+    authenticated_id = authenticated['id'] if authenticated else None
     player_id = secrets.token_hex(8)
     owner_token = request.query.get('owner','')
     owner_id = ('owner-' + owner_token) if re.fullmatch(r'[a-f0-9]{24,40}',owner_token) else player_id
@@ -123,7 +129,7 @@ async def ws_handler(request):
         spawn_y=(2540+(slot//5)*50)/WORLD_H
     if not is_team_v2 and blocked(spawn_x,spawn_y):
         spawn_x,spawn_y = 3900/WORLD_W,2720/WORLD_H
-    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': '参加者', 'avatar': None,'scene':'outdoor','riding':False,'tram_id':None}
+    room[player_id] = {'ws': ws, 'x': spawn_x, 'y': spawn_y, 'name': authenticated_name or '参加者', 'avatar': None,'resident_id':authenticated_id,'scene':'outdoor','riding':False,'tram_id':None}
 
     async def send_all(data):
         packet = json.dumps(data, ensure_ascii=False)
@@ -373,6 +379,13 @@ async def ws_handler(request):
                 name = data.get('name', '')
                 if isinstance(name, str):
                     name = name.strip()[:16] or '参加者'
+                    if authenticated_name:
+                        name = authenticated_name  # registered nickname is locked to its account
+                    else:
+                        # A guest cannot impersonate a registered resident's nickname.
+                        with resident_db() as resident_con:
+                            taken=resident_con.execute('SELECT 1 FROM residents WHERE nickname_key=?',(name.casefold(),)).fetchone()
+                        if taken:name='ゲスト'
                     room[player_id]['name'] = name
                     await send_all({'type': 'name', 'id': player_id, 'name': name})
                     if owner_id in world['homes']:
@@ -440,6 +453,7 @@ app = web.Application()
 app.router.add_get('/', index)
 register_boards(app)
 register_village_notices(app)
+register_resident_auth(app)
 app.router.add_get('/health', health)
 app.router.add_get('/ws', ws_handler)
 app.router.add_post('/api/village/fish/catch', fish_catch)
