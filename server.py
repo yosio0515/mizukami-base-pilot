@@ -14,6 +14,7 @@ from aiohttp import web, WSMsgType
 from board_api import register as register_boards
 from village_notice_api import register as register_village_notices
 from village_auth_api import register as register_resident_auth, db as resident_db, current_resident
+from village_fish_api import register_fish, save_fish_catch
 ROOT = Path(__file__).resolve().parent
 ROOMS = {}
 WORLD = {}  # Room-scoped, in-memory demo state. Resets on restart.
@@ -447,6 +448,13 @@ async def fish_catch(request):
         f=random.choices(candidates,weights=[c['weight'] for c in candidates],k=1)[0]
         result={'kind':'fish','id':f['id'],'name':f['name'],
                 'size':round(random.uniform(f['min'],f['max']),1),'star':f['star']}
+    try:
+        saved_record = save_fish_catch(request, result)
+    except Exception:
+        # Never tell a signed-in resident a catch was saved if storage failed.
+        return web.json_response({'error': '釣果の保存に失敗しました。再度お試しください。'}, status=503)
+    if saved_record is not None:
+        result['record'] = saved_record
     return web.json_response(result,headers={'Cache-Control':'no-store'})
 
 app = web.Application()
@@ -454,6 +462,7 @@ app.router.add_get('/', index)
 register_boards(app)
 register_village_notices(app)
 register_resident_auth(app)
+register_fish(app)
 app.router.add_get('/health', health)
 app.router.add_get('/ws', ws_handler)
 app.router.add_post('/api/village/fish/catch', fish_catch)

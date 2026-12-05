@@ -959,12 +959,34 @@ $('board').onclick=async()=>{if(await ensureTeamKey())await refreshBoard();showB
 const FISH_BOOK_KEY='online_village_fishbook_v1';
 let fishBook={};try{fishBook=JSON.parse(localStorage.getItem(FISH_BOOK_KEY)||'{}')||{}}catch{}
 let fishing=null,fishRAF=0,fishPending=false,fishRequestSeq=0,fishGear={rod:'basic',bait:'basic'};
-function fishSave(){try{localStorage.setItem(FISH_BOOK_KEY,JSON.stringify(fishBook))}catch{toast('図鑑を保存できませんでした')}}
+function fishSave(){
+  // Guest book is device-local. Registered residents use the server only.
+  if(residentSession)return;
+  try{localStorage.setItem(FISH_BOOK_KEY,JSON.stringify(fishBook))}
+  catch{toast('図鑑を保存できませんでした')}
+}
+let fishLoadSeq=0;
+async function fishLoad(){
+  const seq=++fishLoadSeq;
+  if(!residentSession){
+    try{fishBook=JSON.parse(localStorage.getItem(FISH_BOOK_KEY)||'{}')||{}}
+    catch{fishBook={}}
+    return;
+  }
+  fishBook={};
+  try{
+    const response=await fetch('/api/village/fish/book',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error('図鑑の読み込みに失敗しました');
+    const data=await response.json();
+    if(seq!==fishLoadSeq||!residentSession)return;
+    fishBook=data.records&&typeof data.records==='object'?data.records:{};
+  }catch(error){if(seq===fishLoadSeq)toast('🎣 '+error.message)}
+}
 function fishItem(id){return FISH_SPECIES.find(f=>f.id===id)||FISH_TRASH.find(f=>f.id===id)}
 function fishBookOpen(){
  const caught=FISH_SPECIES.filter(f=>fishBook[f.id]).length;
  modal('🎣 釣り図鑑',`発見 ${caught}/20種。未発見はシルエットです。☆5は現在入手できません。`,root=>{
-  const note=document.createElement('p');note.textContent='装備：ふつうの竿／ふつうの餌（上位装備の配布方法は未定）。記録はこの端末に保存されます。';root.append(note);
+  const note=document.createElement('p');note.textContent='装備：ふつうの竿／ふつうの餌（上位装備の配布方法は未定）。ゲストの記録は端末内、登録住民の記録はサーバーに保存されます。';root.append(note);
   const g=document.createElement('div');g.className='fish-collection';
   FISH_SPECIES.forEach(f=>{const rec=fishBook[f.id],c=document.createElement('div');c.className='fish-tile'+(rec?' known':'');
    const icon=document.createElement('span');icon.className='fish-icon'+(rec?'':' silhouette');icon.textContent=f.icon;c.append(icon);
@@ -1087,7 +1109,15 @@ $('fish-exit').onclick=fishStop;
 function fishOfflineResult(){const f=FISH_SPECIES[Math.floor(Math.random()*15)];const size=+(f.min+Math.random()*(f.max-f.min)).toFixed(1);return {id:f.id,kind:'fish',size,name:f.name,star:f.star,offline:true}}
 function fishReceive(data){if(!fishPending||!data||!data.id)return;fishPending=false;fishStop();
  const f=fishItem(data.id);if(!f)return;
- const rec=fishBook[f.id]||{best:0,count:0};rec.count++;if(data.size)rec.best=Math.max(rec.best,Number(data.size));fishBook[f.id]=rec;fishSave();
+ let rec;
+ if(residentSession){
+   if(!data.record){toast('釣果をサーバーに保存できませんでした');return}
+   rec={count:Number(data.record.count)||0,best:Number(data.record.best)||0};
+ }else{
+   rec=fishBook[f.id]||{best:0,count:0};
+   rec.count++;if(data.size)rec.best=Math.max(rec.best,Number(data.size));
+ }
+ fishBook[f.id]=rec;fishSave();
  const isTrash=data.kind==='trash';const ratio=isTrash?0:Number(data.size)/f.max;
  let title=isTrash?'🗑️ ゴミが釣れた！':ratio>=.94?'🏆 超大物！！':ratio>=.80?'✨ 大物！！':'🎉 やった！釣れた！';
  const c=$('fishcelebrate');$('fish-result-title').textContent=title;
@@ -1101,7 +1131,7 @@ let fishCelebrateTimer=0;
 function fishCelebrationClose(){clearTimeout(fishCelebrateTimer);$('fishcelebrate').hidden=true}
 $('fishcelebrate').addEventListener('click',fishCelebrationClose);
 $('fishcelebrate').addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' '){fishCelebrationClose();e.preventDefault()}});
-$('fishbook').onclick=fishBookOpen;
+$('fishbook').onclick=async()=>{await fishLoad();fishBookOpen()};
 
 
 /* Phase 1: editable resident profile on this device.
@@ -1137,7 +1167,7 @@ function profileOpen(){
         close();toast('👤 プロフィールを保存しました');
       }catch(error){toast('保存できません：'+error.message)}finally{save.disabled=false}
     });root.append(form);
-    const note=document.createElement('p');note.className='profile-note';note.textContent=residentSession?'※自己紹介・趣味は住民IDに保存します。画像・釣り図鑑・家具のアカウント同期は今後対応。保存先の永続化はサーバーの設定が必要です。':'※ゲストの内容はこの端末だけに保存。🔑住民登録すると別端末でプロフィールを引き継げます。';root.append(note);
+    const note=document.createElement('p');note.className='profile-note';note.textContent=residentSession?'※自己紹介・趣味は住民IDに保存します。画像・家具のアカウント同期は今後対応。保存先の永続化はサーバーの設定が必要です。':'※ゲストの内容はこの端末だけに保存。🔑住民登録すると別端末でプロフィールを引き継げます。';root.append(note);
   });
 }
 $('profile-open').onclick=profileOpen;
@@ -1154,6 +1184,7 @@ async function residentPost(path,data){
 function residentApply(resident){
   const previous=residentSession?.resident_id||null;
   residentSession=resident||null;
+  void fishLoad();
   if(previous!== (residentSession?.resident_id||null) && chatSocket?.readyState===WebSocket.OPEN)chatSocket.close();
   const btn=$('resident-auth');
   btn.textContent=resident?'🔑 '+resident.nickname+'（ログイン中）':'🔑 住民登録／ログイン';
