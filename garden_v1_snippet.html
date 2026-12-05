@@ -1,0 +1,60 @@
+<style>
+/* MY GARDEN V1 - independent outdoor scene and editing controls */
+#myhome-garden{display:none;min-height:0;padding:12px;background:#f7f9ec;border:0;text-align:left;color:#2c5745}
+#myhome-garden h3{font-size:22px;margin:2px 0 9px}
+#garden-stage{position:relative;min-height:310px;height:min(58vh,560px);border:9px solid #e8dfb7;border-radius:22px;overflow:hidden;touch-action:none;background:#c6dfa1;box-shadow:0 8px 25px #446b3c22}
+#garden-stage[data-ground="meadow"]{background:#b3d58b}#garden-stage[data-ground="earth"]{background:#c8b08a}
+#garden-stage::before{content:'🏡';font-size:64px;position:absolute;top:0;left:46%;opacity:.65;pointer-events:none}
+.garden-object{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:5px;border:2px solid #ffffffc9;border-radius:14px;background:#fffce8bd;box-shadow:0 4px 12px #31543635;touch-action:none;cursor:grab;text-align:center}
+.garden-object span{font-size:33px;line-height:1.3}.garden-object small{font-size:10px;font-weight:800}.garden-object.selected{outline:3px solid #25826f}
+#garden-controls{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:12px}
+#garden-controls section{border-radius:15px;background:#fffdf5;padding:12px}#garden-controls h4{margin:0 0 10px;font-size:14px}
+#garden-catalog{display:flex;flex-wrap:wrap;gap:6px}#garden-catalog button{background:#e4f1df;color:#295848;padding:8px;border-radius:10px;font-size:12px}
+#garden-controls select{background:#fff;padding:8px;border:1px solid #b7cbb7;border-radius:9px}
+#garden-remove{background:#fff0e6;color:#a0473b;margin-top:8px}#garden-save{background:#276451;color:white;margin-top:10px}
+#garden-status{font-size:12px;font-weight:700;min-height:20px;margin:9px 0}
+@media(max-width:640px){#garden-stage{height:48vh;min-height:310px;border-width:5px}.garden-object{min-width:44px;padding:3px}.garden-object span{font-size:25px}#garden-controls{grid-template-columns:1fr}}
+</style>
+<script>
+(()=>{'use strict';
+  const $=id=>document.getElementById(id);
+  const root=$('myhome-garden');if(!root)return;
+  // Keep the existing home overlay and its room intact. Only replace the placeholder garden.
+  root.replaceChildren();
+  const heading=document.createElement('h3');heading.textContent='🌱 わたしのお庭';root.append(heading);
+  const stage=document.createElement('div');stage.id='garden-stage';stage.setAttribute('aria-label','庭のアイテムをドラッグして配置');root.append(stage);
+  const controls=document.createElement('div');controls.id='garden-controls';
+  controls.innerHTML='<section><h4>🌿 お庭の地面</h4><label>地面 <select id="garden-ground"><option value="grass">芝生</option><option value="meadow">草原</option><option value="earth">土の庭</option></select></label><p style="font-size:12px">アイテムを指で動かして好きな場所に配置できます。</p></section><section><h4>🌷 お庭に置く（最大60個）</h4><div id="garden-catalog"></div><button id="garden-remove" type="button">選んだものを撤去</button></section>';
+  root.append(controls);
+  const status=document.createElement('p');status.id='garden-status';status.setAttribute('role','status');root.append(status);
+  const saveBtn=document.createElement('button');saveBtn.id='garden-save';saveBtn.textContent='💾 お庭を保存';root.append(saveBtn);
+  const back=document.createElement('button');back.id='garden-v1-back';back.type='button';back.textContent='🛋️ お部屋へ戻る';back.style.marginLeft='8px';root.append(back);
+  const catalog={flower:['🌷','お花'],tree:['🌳','木'],shrub:['🌿','植え込み'],fence:['🪵','柵'],path:['🪨','小道'],flowerbed:['🌼','花壇'],farm:['🥕','畑'],bench:['🪑','ベンチ'],pond:['💧','池']};
+  let garden=null,loadedId=null,activeResident=null,selected=null,drag=null,seq=0,saving=false;
+  function msg(text){status.textContent=text}
+  function draw(){if(!garden)return;stage.dataset.ground=garden.ground;$('garden-ground').value=garden.ground;stage.replaceChildren();
+    for(const item of garden.items){const tile=document.createElement('div');tile.className='garden-object'+(selected===item.id?' selected':'');tile.dataset.id=item.id;tile.style.left=item.x+'%';tile.style.top=item.y+'%';
+      const em=document.createElement('span');em.textContent=catalog[item.type]?.[0]||'🌱';const label=document.createElement('small');label.textContent=catalog[item.type]?.[1]||'植物';tile.append(em,label);stage.append(tile)}
+    $('garden-remove').disabled=!selected;}
+  async function api(method,data){const response=await fetch('/api/village/my-garden',{method,credentials:'same-origin',cache:'no-store',headers:method==='PUT'?{'Content-Type':'application/json'}:{},body:method==='PUT'?JSON.stringify(data):undefined});
+    const obj=await response.json();if(!response.ok)throw Error(obj.error||'お庭の通信に失敗しました');return obj;}
+  async function load(){if(!activeResident)return;const id=activeResident,requestSeq=++seq;msg('🌱 お庭を読み込み中…');
+    try{const data=await api('GET');if(requestSeq!==seq||id!==activeResident)return;garden=data.garden;selected=null;loadedId=id;draw();msg('🌼 お庭へようこそ！')}
+    catch(e){msg('⚠ 読み込み失敗：'+e.message)}}
+  function opened(){if(!activeResident){msg('住民ログインが必要です');return;}if(loadedId!==activeResident)void load()}
+  $('myhome-garden-btn').addEventListener('click',opened);
+  function changed(r){const next=r?.resident_id||null;if(next===activeResident)return;activeResident=next;garden=null;loadedId=null;selected=null;seq++;}
+  window.addEventListener('village-resident-changed',event=>changed(event.detail?.resident));
+  fetch('/api/residents/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d?.resident&&!activeResident)changed(d.resident)}).catch(()=>{});
+  $('garden-ground').addEventListener('change',()=>{if(!garden)return;garden.ground=$('garden-ground').value;draw();msg('地面の種類を変えたよ。保存してね')});
+  for(const [type,[icon,name]] of Object.entries(catalog)){const button=document.createElement('button');button.type='button';button.textContent=icon+' '+name;button.onclick=()=>{
+    if(!garden)return;if(garden.items.length>=60){msg('60個まで置けるよ');return;}
+    const id='garden-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);garden.items.push({id,type,x:44,y:52});selected=id;draw();msg(name+'を置いたよ。場所を決めて保存してね')};$('garden-catalog').append(button)}
+  $('garden-remove').onclick=()=>{if(!garden||!selected)return;garden.items= garden.items.filter(item=>item.id!==selected);selected=null;draw();msg('撤去したよ。保存してね')};
+  stage.addEventListener('pointerdown',e=>{const tile=e.target.closest('.garden-object');if(!tile||!garden)return;const item=garden.items.find(x=>x.id===tile.dataset.id);if(!item)return;selected=item.id;drag={id:item.id,pointerId:e.pointerId};stage.setPointerCapture(e.pointerId);draw();e.preventDefault()});
+  stage.addEventListener('pointermove',e=>{if(!drag||!garden)return;const item=garden.items.find(x=>x.id===drag.id);if(!item)return;const r=stage.getBoundingClientRect();item.x=Math.min(95,Math.max(5,100*(e.clientX-r.left)/r.width));item.y=Math.min(92,Math.max(8,100*(e.clientY-r.top)/r.height));const tile=Array.from(stage.querySelectorAll('.garden-object')).find(x=>x.dataset.id===item.id);if(tile){tile.style.left=item.x+'%';tile.style.top=item.y+'%'}});
+  function drop(){if(!drag)return;drag=null;draw();msg('移動したよ。保存してね')}stage.addEventListener('pointerup',drop);stage.addEventListener('pointercancel',drop);
+  saveBtn.onclick=async()=>{if(!garden||saving)return;saving=true;saveBtn.disabled=true;msg('💾 保存中…');try{await api('PUT',garden);msg('✅ お庭を保存しました')}catch(e){msg('⚠ 保存失敗：'+e.message)}finally{saving=false;saveBtn.disabled=false}};
+  back.onclick=()=>$('myhome-room-btn').click();
+})();
+</script>
