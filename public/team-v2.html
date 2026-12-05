@@ -628,7 +628,7 @@ const chatMessages=[];const otherResidents=new Map();
 function newResident(p){
  const x=Number(p.x)*world.w,y=Number(p.y)*world.h;
  return {x,y,rx:x,ry:y,scene:p.scene||'outdoor',name:p.name||'参加者',
-         riding:!!p.riding,tram_id:p.tram_id||null};
+         riding:!!p.riding,tram_id:p.tram_id||null,resident_id:p.resident_id||null};
 }
 function residentPosition(p){
  if(p.riding&&p.tram_id){const tram=trams.find(t=>t.id===p.tram_id);
@@ -1197,11 +1197,64 @@ function residentAuthOpen(){
   });
 }
 $('resident-auth').onclick=residentAuthOpen;
-residentRefresh();
+// First-visit welcome: returning residents use their existing secure session cookie.
+// Guest choice is remembered locally and never requires an account to explore.
+const VILLAGE_WELCOME_KEY='online_village_welcome_choice_v1';
+function villageWelcomeSeen(){try{return localStorage.getItem(VILLAGE_WELCOME_KEY)==='guest'}catch{return false}}
+function villageRememberGuest(){try{localStorage.setItem(VILLAGE_WELCOME_KEY,'guest')}catch{}}
+function villageWelcome(){
+  modal('🌿 オンラインビレッジへようこそ！','おかえりなさい！ 住民登録しますか？ それとも、まずは街を散歩してみますか？',root=>{
+    const wrap=document.createElement('div');wrap.className='village-welcome-options';
+    const intro=document.createElement('p');intro.className='village-welcome-intro';intro.textContent='登録しなくても自由に遊べます。気に入ったら、いつでも住民登録できます。';wrap.append(intro);
+    function add(label,cls,fn){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;wrap.append(b)}
+    add('🌱 新しく住民登録','village-welcome-primary',()=>{close();residentAuthOpen()});
+    add('🔑 登録済みの方はこちら（ログイン）','village-welcome-secondary',()=>{close();residentAuthOpen()});
+    add('🚶 登録せずに散歩する','village-welcome-guest',()=>{villageRememberGuest();close()});
+    const note=document.createElement('small');note.textContent='メールアドレスや電話番号は不要です。ゲストのプロフィールは端末内だけに保存されます。';wrap.append(note);
+    root.append(wrap);
+  });
+}
+residentRefresh().finally(()=>{if(!residentSession&&!villageWelcomeSeen())villageWelcome()});
 
 
 $('help').onclick=()=>modal('遊び方','新しい7エリア、時計塔、観覧車、大桟橋を独立オブジェクトで描いたPLAYABLE 11試遊版です。',body=>{let ol=document.createElement('ol');ol.className='guide';for(let s of ['地面をクリックすると、建物・海・池を迂回して歩く。大桟橋の板張りは先端まで通行できます。WASD・矢印キーでも移動可能。','駅やカフェの前では、近くに来たときだけ操作ボタンが現れる。','停車中の電車に乗って、何も押さず景色を眺められる。','見学者モードでは家具を編集できない。オーナーデモを有効にしたときだけ操作可能。','家具配置は端末内に保存。本物の所有者認証や他端末同期はまだ未実装。','📣 掲示板はオンライン共有です。投稿した情報は他の端末でも閲覧できます。既読・興味ありは端末内保存です。','🐾 どうぶつは犬2匹・猫3匹。なでるほど同じ日の獲得量が減り、連日会うと1日の上限が増える。なつき度は端末保存。']){let li=document.createElement('li');li.textContent=s;ol.append(li)}body.append(ol)});
-let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
+// Nearby residents can be inspected with a direct avatar tap (PC, touch and cafe).
+function residentAvatarHit(point){
+ let best=null,nearest=Number.POSITIVE_INFINITY;
+ for(const [id,p] of otherResidents){
+  if(!((scene==='outdoor'&&p.scene==='outdoor')||(scene==='interior'&&p.scene==='cafe')))continue;
+  const position=scene==='outdoor'?residentPosition(p):(seatedPosition(id)||{x:540,y:620});
+  const distance=Math.hypot(point.x-position.x,point.y-(position.y-9));
+  if(distance<Math.max(37,39/Math.max(zoom,0.5))&&distance<nearest){best={id,peer:p};nearest=distance}
+ }
+ return best;
+}
+async function openResidentProfile(hit){
+ const peer=hit.peer,peerName=peer.name||'参加者';
+ modal('👤 住民のプロフィール','街で出会った住民の自己紹介です。',async root=>{
+  const card=document.createElement('div');card.className='profile-card';
+  const avatar=avatarImages.get(hit.id);
+  if(avatar?.complete&&avatar.naturalWidth){const img=document.createElement('img');img.className='profile-pic';img.src=avatar.src;img.alt='住民アイコン';card.append(img)}
+  else{const fallback=document.createElement('div');fallback.className='profile-placeholder';fallback.textContent='😊';card.append(fallback)}
+  const ident=document.createElement('div');const title=document.createElement('strong');title.textContent=peerName;ident.append(title);
+  const subtitle=document.createElement('small');subtitle.textContent=peer.resident_id?'登録住民':'ゲストとして参加中';ident.append(subtitle);card.append(ident);root.append(card);
+  const info=document.createElement('div');info.className='peer-profile-fields';root.append(info);
+  const infoText=(label,value)=>{const section=document.createElement('section');const name=document.createElement('strong');name.textContent=label;const body=document.createElement('p');body.textContent=value;section.append(name,body);info.append(section)};
+  if(!peer.resident_id){infoText('プロフィール','ゲストの自己紹介・趣味は、現在ほかの住民に公開されません。');return}
+  infoText('プロフィール','読み込み中…');
+  const expectedId=peer.resident_id;
+  try{
+   const response=await fetch('/api/residents/public/'+encodeURIComponent(expectedId),{credentials:'same-origin',cache:'no-store'});
+   if(!response.ok)throw Error('プロフィールを取得できませんでした');
+   const data=await response.json();
+   if(!document.contains(info)||!otherResidents.has(hit.id)||otherResidents.get(hit.id).resident_id!==expectedId)return;
+   info.replaceChildren();
+   infoText('自己紹介',data.bio||'まだ自己紹介はありません。');
+   infoText('好きなこと・趣味',Array.isArray(data.interests)&&data.interests.length?data.interests.join(' ・ '):'まだ登録されていません。');
+  }catch(error){if(document.contains(info)){info.replaceChildren();infoText('プロフィール','通信できませんでした。もう一度タップしてね。')}}
+ });
+}
+let pointerDown=null;cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;let p=screenToWorld(e.clientX,e.clientY);pointerDown=p;const tappedResident=residentAvatarHit(p);if(tappedResident){openResidentProfile(tappedResident);return;}if(scene==='interior'){if(edit){let hits=furniture.filter(f=>Math.hypot(f.x-p.x,f.y-p.y)<95);if(hits.length){dragFurniture=hits.at(-1);cv.setPointerCapture(e.pointerId)}}return}
 let v= Math.hypot(p.x-(cafe.door.x+OFFSET.x),p.y-(cafe.door.y+OFFSET.y));if(v<55&&Math.hypot(player.x-(cafe.door.x+OFFSET.x),player.y-(cafe.door.y+OFFSET.y))<155){enterCafe();return}
 let animal=petNear(p.x,p.y,67);if(animal){petInteract(animal);return}setRoute(p.x,p.y);});
 cv.addEventListener('pointermove',e=>{if(!dragFurniture)return;let p=screenToWorld(e.clientX,e.clientY);dragFurniture.x=Math.min(990,Math.max(115,p.x));dragFurniture.y=Math.min(685,Math.max(290,p.y))});
@@ -1326,4 +1379,19 @@ for(const t of trams)Object.assign(t,railAt(t.u));requestAnimationFrame(frame);t
 .profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}.profile-actions button{flex:1;min-height:43px;border-radius:12px;background:#e2eee6;color:#315b4b;font-weight:700}.profile-actions button.primary{background:#286d5b;color:#fff}
 .profile-note{font-size:11px;line-height:1.6;color:#698473;margin-top:12px}
 .resident-auth-form{display:grid;gap:12px;margin:12px 0}.resident-auth-form label{display:grid;gap:5px;font-weight:700}.resident-auth-form input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #b8d3c5;border-radius:10px;font:inherit}.resident-auth-form button{padding:12px;border:0;border-radius:11px;background:#e6f0de;color:#285344;font-weight:800;cursor:pointer}.resident-auth-form button[type=submit]{background:#4a9679;color:#fff}.resident-auth-form button:disabled{opacity:.55}
+
+/* First-time arrival welcome, shared desktop/mobile modal. */
+.village-welcome-options{display:grid;gap:10px;padding:4px 0 5px}
+.village-welcome-options .village-welcome-intro{margin:0 0 5px;line-height:1.7;color:#426a60}
+.village-welcome-options button{width:100%;min-height:51px;border-radius:13px;padding:12px 14px;font-size:15px;font-weight:800;cursor:pointer}
+.village-welcome-primary{background:#277663;color:white}
+.village-welcome-secondary{background:#e4eee5;color:#244d43}
+.village-welcome-guest{background:#fff9e8;border:1px solid #e6d6a6;color:#486258}
+.village-welcome-options small{font-size:11px;line-height:1.65;color:#718980}
+@media(max-width:680px){.village-welcome-options button{min-height:53px;font-size:14px}}
+</style><style>
+.peer-profile-fields{display:grid;gap:12px;margin:14px 0 3px}
+.peer-profile-fields section{background:#f1f6ef;border:1px solid #d9e8d9;border-radius:13px;padding:13px 15px;min-width:0}
+.peer-profile-fields section strong{display:block;color:#315749;font-size:13px;margin-bottom:6px}
+.peer-profile-fields section p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 </style></body></html>
