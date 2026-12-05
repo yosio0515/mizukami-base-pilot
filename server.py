@@ -16,6 +16,7 @@ from village_notice_api import register as register_village_notices
 from village_auth_api import register as register_resident_auth, db as resident_db, current_resident
 from village_fish_api import register_fish, save_fish_catch
 from village_home_api import register_home
+from village_garden_api import register_garden
 ROOT = Path(__file__).resolve().parent
 ROOMS = {}
 WORLD = {}  # Room-scoped, in-memory demo state. Resets on restart.
@@ -471,6 +472,7 @@ register_village_notices(app)
 register_resident_auth(app)
 register_fish(app)
 register_home(app)
+register_garden(app)
 app.router.add_get('/health', health)
 app.router.add_get('/ws', ws_handler)
 app.router.add_post('/api/village/fish/catch', fish_catch)

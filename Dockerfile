@@ -12,6 +12,7 @@ COPY village_notice_api.py .
 COPY village_auth_api.py .
 COPY village_fish_api.py .
 COPY village_home_api.py .
+COPY village_garden_api.py .
 COPY public ./public
 
 ENV PORT=8080
