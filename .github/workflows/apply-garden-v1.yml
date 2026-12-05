@@ -5,6 +5,9 @@ on:
       - feature/supabase-storage
     paths:
       - '.github/workflows/apply-garden-v1.yml'
+      - 'patch_garden_v1.py'
+      - 'garden_v1_snippet.html'
+      - 'village_garden_api.py'
   workflow_dispatch:
 permissions:
   contents: write
